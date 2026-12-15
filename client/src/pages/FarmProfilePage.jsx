@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { apiRequest } from '../api/client.js';
 import { StatusBadge } from '../components/StatusBadge.jsx';
+import { OptionalFarmMap } from '../components/OptionalFarmMap.jsx';
 
 export function FarmProfilePage() {
   const { t } = useTranslation();
@@ -214,6 +215,17 @@ export function FarmProfilePage() {
           <p className="text-sm text-inkMuted">
             <strong>Goal:</strong> {t(`farm.objectives.${profile.primaryObjective}`)}
           </p>
+        )}
+
+        {data?.farms?.[0]?.latitude !== null && data?.farms?.[0]?.latitude !== undefined && (
+          <div className="pt-2 space-y-1">
+            <p className="text-xs text-inkMuted font-semibold">Optional GPS Farm Map (OpenStreetMap — loads only when coordinates are saved)</p>
+            <OptionalFarmMap
+              latitude={data.farms[0].latitude}
+              longitude={data.farms[0].longitude}
+              label={data.farms[0].name}
+            />
+          </div>
         )}
       </section>
 

@@ -30,7 +30,7 @@ export function DbStatusBanner() {
             <div className="text-xs font-mono bg-card/80 border border-borderLine rounded p-2 overflow-x-auto">
               1) Run server/db/sql/000_create_app_user_and_db.sql in MySQL
               <br />
-              2) Copy .env.example to server/.env and set MYSQL_PASSWORD
+              2) Copy .env.example to server/.env and enter your local app database credentials
               <br />
               3) Run: npm run migrate &amp;&amp; npm run seed
             </div>
