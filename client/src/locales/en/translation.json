@@ -1,0 +1,92 @@
+{
+  "app": {
+    "demoBadge": "DEMO MODE",
+    "demoModeHint": "Local demonstration mode — no real SMS, email or OTP is sent.",
+    "offlineBanner": "No internet connection detected. Waiting to reconnect to local server.",
+    "reconnecting": "Reconnecting to server...",
+    "dbUnavailableTitle": "MySQL Database Needs Setup",
+    "dbNeedsMigrationTitle": "Database Schema Needs Migration",
+    "loading": "Loading...",
+    "retry": "Retry",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "logout": "Log out",
+    "language": "Language",
+    "themeAndDisplay": "Display & Sunlight",
+    "contrastLabel": "In-app contrast",
+    "contrastNote": "Changes only this website's colours and contrast (does not change physical phone/laptop brightness).",
+    "farmerEmpowerment": "Primary theme: Farmer Empowerment",
+    "greenGrowthNote": "Outcome tracked with measured records only"
+  },
+  "themes": {
+    "day": "Day",
+    "night": "Night",
+    "sunlight": "Sunlight / High Contrast",
+    "low_light": "Low Light"
+  },
+  "nav": {
+    "home": "Home",
+    "onboarding": "Onboarding",
+    "profile": "My Farm Profile",
+    "planner": "Plan My Season",
+    "weather": "Weather & Water",
+    "simulator": "Scenario Lab",
+    "diary": "Diary & Ledger",
+    "harvest": "Harvest & Review",
+    "demoGuide": "Guided Demo"
+  },
+  "auth": {
+    "welcomeTitle": "Welcome to {{shortName}}",
+    "welcomeSubtitle": "{{fullName}} — Simple farm records, crop comparison, weather alerts, and what-if planning.",
+    "emailTab": "Email Login",
+    "mobileTab": "Mobile Login",
+    "registerTab": "New Farmer",
+    "emailLabel": "Email address",
+    "mobileLabel": "Mobile number or demo ID",
+    "passwordLabel": "Password",
+    "displayNameLabel": "Your name",
+    "optionalEmailLabel": "Email address (optional — not required)",
+    "signInButton": "Sign in",
+    "registerButton": "Create farmer account",
+    "demoShortcutsTitle": "Quick Local Demo Entry",
+    "enterFilledSample": "Enter filled sample (Ganesh Patil)",
+    "startBlankProfile": "Start with blank profile (From zero)",
+    "credentialsToggle": "Demo account credentials",
+    "filledAccountTitle": "Filled sample account (Synthetic Latur 10-acre farm)",
+    "blankAccountTitle": "Blank account (Empty farm — starts onboarding)",
+    "copyNotice": "Use either Email or Mobile ID with the same password. No OTP is sent in demo mode.",
+    "noAadhaarNotice": "No Aadhaar, government Farmer ID, land title, or email address is required for normal farm use."
+  },
+  "notifications": {
+    "title": "Alerts & Updates",
+    "unread": "{{count}} unread",
+    "empty": "No alerts right now.",
+    "markAllRead": "Mark all read",
+    "markRead": "Mark read",
+    "dismiss": "Dismiss",
+    "preferences": "Alert Preferences",
+    "categories": {
+      "urgent": "Urgent Risk",
+      "attention": "Needs Attention",
+      "info": "Information",
+      "favourable": "Good News"
+    }
+  },
+  "dashboard": {
+    "greeting": "Namaskar, {{name}}",
+    "systemClock": "Current time (IST)",
+    "dbConnected": "MySQL Connected",
+    "demoSampleMarker": "Sample Data (Fictional)",
+    "blankPromptTitle": "Your farm profile is empty",
+    "blankPromptDesc": "Start step-by-step onboarding whenever you are ready. You can skip unknown details.",
+    "startOnboarding": "Start Onboarding",
+    "filledSummaryTitle": "Foundation Ready",
+    "filledSummaryDesc": "Your account, session persistence, themes, multilingual settings and notifications are connected to MySQL.",
+    "resetDemoTitle": "Demo Controls",
+    "resetFilledBtn": "Reset filled demo to seed state",
+    "resetBlankBtn": "Reset blank demo to zero",
+    "resetConfirmMsg": "Reset selected demo account back to initial seed data? Any unsaved edits in that demo account will be replaced."
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "app": {
+    "demoBadge": "डेमो आवृत्ती (DEMO)",
+    "demoModeHint": "स्थानिक डेमो मोड — कोणताही खरा SMS, ईमेल किंवा OTP पाठवला जात नाही.",
+    "offlineBanner": "इंटरनेट किंवा सर्व्हर संपर्क नाही. पुन्हा जोडण्याची प्रतीक्षा आहे.",
+    "reconnecting": "सर्व्हरशी पुन्हा जोडत आहे...",
+    "dbUnavailableTitle": "MySQL डेटाबेस सेटअप आवश्यक",
+    "dbNeedsMigrationTitle": "डेटाबेस स्कीमा मायग्रेशन आवश्यक",
+    "loading": "लोड होत आहे...",
+    "retry": "पुन्हा प्रयत्न करा",
+    "save": "जतन करा",
+    "cancel": "रद्द करा",
+    "close": "बंद करा",
+    "confirm": "खात्री करा",
+    "logout": "बाहेर पडा",
+    "language": "भाषा",
+    "themeAndDisplay": "दिसणे व ऊन सेटिंग",
+    "contrastLabel": "अॅप कॉन्ट्रास्ट",
+    "contrastNote": "ही सेटिंग फक्त या वेबसाइटचे रंग आणि स्पष्टता बदलते (फोन/लॅपटॉपचा खरा ब्राइटनेस नाही).",
+    "farmerEmpowerment": "मुख्य ध्येय: शेतकरी सक्षमीकरण",
+    "greenGrowthNote": "केवळ मोजलेल्या नोंदींवर आधारित हरित प्रगती"
+  },
+  "themes": {
+    "day": "दिवस (Day)",
+    "night": "रात्र (Night)",
+    "sunlight": "कडक ऊन / हाय कॉन्ट्रास्ट",
+    "low_light": "कमी प्रकाश (Low Light)"
+  },
+  "nav": {
+    "home": "मुख्य पृष्ठ",
+    "onboarding": "शेत नोंदणी",
+    "profile": "माझी शेती",
+    "planner": "हंगाम नियोजन",
+    "weather": "हवामान व पाणी",
+    "simulator": "परिस्थिती तपासणी",
+    "diary": "रोजची नोंद व हिशोब",
+    "harvest": "कापणी व आढावा",
+    "demoGuide": "डेमो मार्गदर्शक"
+  },
+  "auth": {
+    "welcomeTitle": "{{shortName}} मध्ये आपले स्वागत आहे",
+    "welcomeSubtitle": "{{fullName}} — सोप्या भाषेत शेती नोंदी, पीक तुलना, हवामान सूचना आणि निर्णय चाचणी.",
+    "emailTab": "ईमेल लॉगिन",
+    "mobileTab": "मोबाईल लॉगिन",
+    "registerTab": "नवीन शेतकरी",
+    "emailLabel": "ईमेल पत्ता",
+    "mobileLabel": "मोबाईल क्रमांक किंवा डेमो आयडी",
+    "passwordLabel": "पासवर्ड",
+    "displayNameLabel": "तुमचे नाव",
+    "optionalEmailLabel": "ईमेल पत्ता (ऐच्छिक — गरजेचे नाही)",
+    "signInButton": "प्रवेश करा",
+    "registerButton": "नवीन खाते तयार करा",
+    "demoShortcutsTitle": "झटपट स्थानिक डेमो प्रवेश",
+    "enterFilledSample": "भरलेला नमुना उघडा (गणेश पाटील)",
+    "startBlankProfile": "रिकाम्या खात्यापासून सुरू करा",
+    "credentialsToggle": "डेमो खाते तपशील पहा",
+    "filledAccountTitle": "भरलेले नमुना खाते (काल्पनिक लातूर १० एकर शेती)",
+    "blankAccountTitle": "रिकामे खाते (शून्यापासून नवीन सुरुवात)",
+    "copyNotice": "ईमेल किंवा मोबाईल आयडी पैकी काहीही वापरून त्याच पासवर्डने प्रवेश करा. डेमोमध्ये OTP नाही.",
+    "noAadhaarNotice": "सामान्य वापरासाठी आधार, सरकारी फार्मर आयडी, सातबारा किंवा ईमेलची गरज नाही."
+  },
+  "notifications": {
+    "title": "सूचना व बदल",
+    "unread": "{{count}} न वाचलेल्या",
+    "empty": "सध्या कोणतीही नवीन सूचना नाही.",
+    "markAllRead": "सर्व वाचल्याचे नोंदवा",
+    "markRead": "वाचले",
+    "dismiss": "काढा",
+    "preferences": "सूचना सेटिंग्ज",
+    "categories": {
+      "urgent": "तात्काळ धोका",
+      "attention": "लक्ष द्या",
+      "info": "माहिती",
+      "favourable": "चांगली बातमी"
+    }
+  },
+  "dashboard": {
+    "greeting": "नमस्कार, {{name}}",
+    "systemClock": "सध्याची वेळ (IST)",
+    "dbConnected": "MySQL जोडलेले आहे",
+    "demoSampleMarker": "नमुना माहिती (काल्पनिक)",
+    "blankPromptTitle": "तुमची शेती माहिती अद्याप रिकामी आहे",
+    "blankPromptDesc": "सोप्या पायऱ्यांनी तुमची शेती नोंदणी सुरू करा. माहित नसलेली माहिती तुम्ही सोडू शकता.",
+    "startOnboarding": "शेती नोंदणी सुरू करा",
+    "filledSummaryTitle": "पायाभूत प्रणाली तयार",
+    "filledSummaryDesc": "खाते, सत्र जतन, रंगसंगती, भाषा आणि सूचना MySQL शी जोडल्या आहेत.",
+    "resetDemoTitle": "डेमो नियंत्रण",
+    "resetFilledBtn": "भरलेला डेमो मूळ स्थितीत आणा",
+    "resetBlankBtn": "रिकामा डेमो पुन्हा शून्यावर आणा",
+    "resetConfirmMsg": "निवडलेले डेमो खाते मूळ नमुना स्थितीत आणायचे का? या खात्यातील तात्पुरते बदल जातील."
+  }
+}

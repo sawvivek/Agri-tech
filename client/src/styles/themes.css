@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='day'] {
+  --bg-surface: #faf7f0;
+  --bg-card: #ffffff;
+  --bg-muted: #f1ece0;
+  --text-primary: #1c2419;
+  --text-secondary: #4e5a49;
+  --border-color: #d6d0c0;
+  --accent-green: #1e6b3f;
+  --accent-green-strong: #144d2c;
+  --accent-amber: #a8560a;
+  --accent-red: #b42318;
+  --accent-blue: #1d4ed8;
+  --badge-green-bg: #e7f6ec;
+  --badge-amber-bg: #fef3c7;
+  --badge-red-bg: #fee4e2;
+  --badge-blue-bg: #dbeafe;
+}
+
+[data-theme='night'] {
+  --bg-surface: #101712;
+  --bg-card: #19231c;
+  --bg-muted: #223026;
+  --text-primary: #f1f4ea;
+  --text-secondary: #b5c2b2;
+  --border-color: #344738;
+  --accent-green: #3cb371;
+  --accent-green-strong: #55cc8a;
+  --accent-amber: #f59e0b;
+  --accent-red: #f87171;
+  --accent-blue: #60a5fa;
+  --badge-green-bg: #163724;
+  --badge-amber-bg: #3b270b;
+  --badge-red-bg: #3d1818;
+  --badge-blue-bg: #172a47;
+}
+
+[data-theme='sunlight'] {
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-muted: #f2f2ea;
+  --text-primary: #000000;
+  --text-secondary: #1f2937;
+  --border-color: #111827;
+  --accent-green: #0a5c2b;
+  --accent-green-strong: #063d1b;
+  --accent-amber: #8a3d00;
+  --accent-red: #991b1b;
+  --accent-blue: #1e40af;
+  --badge-green-bg: #d1fae5;
+  --badge-amber-bg: #fde68a;
+  --badge-red-bg: #fecaca;
+  --badge-blue-bg: #bfdbfe;
+}
+
+[data-theme='low_light'] {
+  --bg-surface: #15140f;
+  --bg-card: #1e1d16;
+  --bg-muted: #29271e;
+  --text-primary: #e0dcc7;
+  --text-secondary: #aba691;
+  --border-color: #3b382c;
+  --accent-green: #5b9a6f;
+  --accent-green-strong: #73b588;
+  --accent-amber: #c98a3b;
+  --accent-red: #c96a6a;
+  --accent-blue: #6c93c4;
+  --badge-green-bg: #1d2d22;
+  --badge-amber-bg: #2f2514;
+  --badge-red-bg: #301c1c;
+  --badge-blue-bg: #1b2433;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+.app-contrast-layer {
+  min-height: 100vh;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  filter: contrast(var(--app-contrast, 100%));
+}
+
+[data-theme='sunlight'] .card-border {
+  border-width: 2px;
+}
+
+/* Large farmer-friendly touch targets and crisp keyboard focus */
+button,
+a,
+input,
+select,
+textarea {
+  min-height: 44px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+/* Compact one-screen simulation layout for Phase 5 */
+@media (min-width: 768px) {
+  .scenario-one-screen {
+    height: calc(100vh - 68px);
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 767px) {
+  .scenario-one-screen {
+    height: calc(100dvh - 64px);
+    overflow: hidden;
+  }
+}

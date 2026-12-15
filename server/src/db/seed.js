@@ -1,0 +1,30 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getEnvConfig } from '../config/env.js';
+import { createDbPool } from './pool.js';
+import { runMigrations } from './migrate.js';
+import { DEMO_ACCOUNTS, ensureDemoUserAccount } from './demoSeeds.js';
+
+const __filename = fileURLToPath(import.meta.url);
+
+export async function runSeed(db) {
+  await runMigrations(db);
+  const filled = await ensureDemoUserAccount(db, DEMO_ACCOUNTS.filled);
+  const blank = await ensureDemoUserAccount(db, DEMO_ACCOUNTS.blank);
+  return { filled, blank };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  const env = getEnvConfig();
+  const db = createDbPool(env.mysql);
+  runSeed(db)
+    .then((res) => {
+      console.log('Seed completed:', JSON.stringify(res));
+      return db.close();
+    })
+    .catch(async (err) => {
+      console.error('Seed failed:', err.message);
+      await db.close();
+      process.exit(1);
+    });
+}

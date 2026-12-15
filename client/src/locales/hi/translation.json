@@ -1,0 +1,92 @@
+{
+  "app": {
+    "demoBadge": "डेमो मोड (DEMO)",
+    "demoModeHint": "लोकल डेमो मोड — कोई असली SMS, ईमेल या OTP नहीं भेजा जाता।",
+    "offlineBanner": "इंटरनेट या सर्वर कनेक्शन नहीं है। पुनः जुड़ने की प्रतीक्षा है।",
+    "reconnecting": "सर्वर से फिर जुड़ रहा है...",
+    "dbUnavailableTitle": "MySQL डेटाबेस सेटअप आवश्यक है",
+    "dbNeedsMigrationTitle": "डेटाबेस माइग्रेशन आवश्यक है",
+    "loading": "लोड हो रहा है...",
+    "retry": "पुनः प्रयास करें",
+    "save": "सहेजें",
+    "cancel": "रद्द करें",
+    "close": "बंद करें",
+    "confirm": "पुष्टि करें",
+    "logout": "लॉग आउट",
+    "language": "भाषा",
+    "themeAndDisplay": "डिस्प्ले व धूप सेटिंग",
+    "contrastLabel": "ऐप कंट्रास्ट",
+    "contrastNote": "यह केवल इस वेबसाइट के रंग और स्पष्टता बदलता है (फ़ोन/लैपटॉप की असली स्क्रीन ब्राइटनेस नहीं)।",
+    "farmerEmpowerment": "मुख्य उद्देश्य: किसान सशक्तिकरण",
+    "greenGrowthNote": "केवल मापे गए डेटा पर आधारित हरित प्रगति"
+  },
+  "themes": {
+    "day": "दिन (Day)",
+    "night": "रात (Night)",
+    "sunlight": "तेज़ धूप / हाई कंट्रास्ट",
+    "low_light": "कम रोशनी (Low Light)"
+  },
+  "nav": {
+    "home": "होम",
+    "onboarding": "खेत पंजीकरण",
+    "profile": "मेरा खेत",
+    "planner": "फ़सल योजना",
+    "weather": "मौसम व पानी",
+    "simulator": "परिस्थिति प्रयोगशाला",
+    "diary": "डायरी व हिसाब",
+    "harvest": "कटाई व समीक्षा",
+    "demoGuide": "डेमो गाइड"
+  },
+  "auth": {
+    "welcomeTitle": "{{shortName}} में आपका स्वागत है",
+    "welcomeSubtitle": "{{fullName}} — सरल खेती रिकॉर्ड, फ़सल तुलना, मौसम चेतावनी और परिस्थिति जाँच।",
+    "emailTab": "ईमेल लॉगिन",
+    "mobileTab": "मोबाइल लॉगिन",
+    "registerTab": "नया किसान",
+    "emailLabel": "ईमेल पता",
+    "mobileLabel": "मोबाइल नंबर या डेमो आईडी",
+    "passwordLabel": "पासवर्ड",
+    "displayNameLabel": "आपका नाम",
+    "optionalEmailLabel": "ईमेल पता (वैकल्पिक — ज़रूरी नहीं)",
+    "signInButton": "लॉग इन करें",
+    "registerButton": "किसान खाता बनाएँ",
+    "demoShortcutsTitle": "तुरंत लोकल डेमो प्रवेश",
+    "enterFilledSample": "भरा हुआ सैंपल खोलें (गणेश पाटिल)",
+    "startBlankProfile": "खाली प्रोफ़ाइल से शुरू करें",
+    "credentialsToggle": "डेमो खाता विवरण देखें",
+    "filledAccountTitle": "भरा हुआ सैंपल खाता (काल्पनिक लातूर 10-एकड़ खेत)",
+    "blankAccountTitle": "खाली खाता (शून्य से शुरुआत)",
+    "copyNotice": "ईमेल या मोबाइल आईडी किसी से भी उसी पासवर्ड से लॉग इन करें। डेमो में कोई OTP नहीं भेजा जाता।",
+    "noAadhaarNotice": "सामान्य उपयोग के लिए आधार, किसान आईडी, ज़मीन के कागज़ या ईमेल की आवश्यकता नहीं है।"
+  },
+  "notifications": {
+    "title": "सूचनाएँ व अलर्ट",
+    "unread": "{{count}} अपठित",
+    "empty": "अभी कोई नई सूचना नहीं है।",
+    "markAllRead": "सभी पढ़े हुए करें",
+    "markRead": "पढ़ा",
+    "dismiss": "हटाएँ",
+    "preferences": "सूचना सेटिंग्स",
+    "categories": {
+      "urgent": "तुरंत जोखिम",
+      "attention": "ध्यान दें",
+      "info": "जानकारी",
+      "favourable": "अच्छी खबर"
+    }
+  },
+  "dashboard": {
+    "greeting": "नमस्कार, {{name}}",
+    "systemClock": "वर्तमान समय (IST)",
+    "dbConnected": "MySQL जुड़ा हुआ है",
+    "demoSampleMarker": "सैंपल डेटा (काल्पनिक)",
+    "blankPromptTitle": "आपका खेत प्रोफ़ाइल अभी खाली है",
+    "blankPromptDesc": "जब चाहें आसान चरणों से खेत पंजीकरण शुरू करें। अज्ञात जानकारी खाली छोड़ सकते हैं।",
+    "startOnboarding": "पंजीकरण शुरू करें",
+    "filledSummaryTitle": "बुनियादी प्रणाली तैयार",
+    "filledSummaryDesc": "खाता, सत्र, थीम, भाषा और सूचनाएँ MySQL से जुड़ चुकी हैं।",
+    "resetDemoTitle": "डेमो नियंत्रण",
+    "resetFilledBtn": "भरे डेमो को मूल स्थिति पर लाएँ",
+    "resetBlankBtn": "खाली डेमो को शून्य पर लाएँ",
+    "resetConfirmMsg": "चयनित डेमो खाते को शुरुआती स्थिति में रीसेट करें? आपके अस्थायी बदलाव हट जाएँगे।"
+  }
+}

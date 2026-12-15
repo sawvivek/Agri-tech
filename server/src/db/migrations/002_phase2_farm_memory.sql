@@ -1,0 +1,131 @@
+-- Phase 2: Multi-farm, multi-plot, blocks, cultivation arrangements, water, electricity & crop assignments
+
+CREATE TABLE IF NOT EXISTS farms (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  state VARCHAR(120) NOT NULL DEFAULT 'Maharashtra',
+  district VARCHAR(120) NULL,
+  taluka VARCHAR(120) NULL,
+  village VARCHAR(160) NULL,
+  latitude DECIMAL(10, 7) NULL,
+  longitude DECIMAL(10, 7) NULL,
+  location_origin ENUM('none', 'manual', 'gps', 'demo_synthetic') NOT NULL DEFAULT 'manual',
+  total_reported_area DECIMAL(10, 3) NULL,
+  area_unit ENUM('acre', 'hectare', 'guntha', 'bigha') NOT NULL DEFAULT 'acre',
+  normalized_acres DECIMAL(10, 4) NULL,
+  notes TEXT NULL,
+  data_origin ENUM('farmer_reported', 'demo_synthetic', 'verified_source') NOT NULL DEFAULT 'farmer_reported',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_farms_user (user_id),
+  CONSTRAINT fk_farm_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS plots (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  farm_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  plot_name VARCHAR(160) NOT NULL,
+  village_location VARCHAR(160) NULL,
+  area_value DECIMAL(10, 3) NOT NULL,
+  area_unit ENUM('acre', 'hectare', 'guntha', 'bigha') NOT NULL DEFAULT 'acre',
+  normalized_acres DECIMAL(10, 4) NOT NULL,
+  cultivation_arrangement ENUM('owned', 'leased', 'sharecropped', 'family_managed', 'other') NOT NULL DEFAULT 'owned',
+  status ENUM('active', 'fallow') NOT NULL DEFAULT 'active',
+  soil_type VARCHAR(120) NULL,
+  soil_ph DECIMAL(4, 2) NULL,
+  soil_health_card_status ENUM('not_uploaded', 'pending', 'attached', 'unknown') NOT NULL DEFAULT 'not_uploaded',
+  soil_notes TEXT NULL,
+  notes TEXT NULL,
+  data_origin ENUM('farmer_reported', 'demo_synthetic', 'verified_source') NOT NULL DEFAULT 'farmer_reported',
+  is_archived TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_plots_user_farm (user_id, farm_id, is_archived),
+  CONSTRAINT fk_plot_farm FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_plot_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS plot_blocks (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  plot_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  block_name VARCHAR(120) NOT NULL,
+  area_value DECIMAL(10, 3) NOT NULL,
+  area_unit ENUM('acre', 'hectare', 'guntha', 'bigha') NOT NULL DEFAULT 'acre',
+  normalized_acres DECIMAL(10, 4) NOT NULL,
+  notes TEXT NULL,
+  data_origin ENUM('farmer_reported', 'demo_synthetic', 'verified_source') NOT NULL DEFAULT 'farmer_reported',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_blocks_plot (plot_id, user_id),
+  CONSTRAINT fk_block_plot FOREIGN KEY (plot_id) REFERENCES plots(id) ON DELETE CASCADE,
+  CONSTRAINT fk_block_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS water_sources (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  farm_id BIGINT UNSIGNED NOT NULL,
+  plot_id BIGINT UNSIGNED NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  source_type ENUM('rain', 'open_well', 'borewell', 'farm_pond', 'canal', 'community', 'other') NOT NULL,
+  label VARCHAR(160) NOT NULL,
+  availability_status ENUM('unknown', 'adequate', 'limited', 'dry') NOT NULL DEFAULT 'unknown',
+  quantity_status ENUM('unknown', 'measured', 'estimated') NOT NULL DEFAULT 'unknown',
+  estimated_volume_liters INT NULL,
+  depth_feet INT NULL,
+  notes TEXT NULL,
+  data_origin ENUM('farmer_reported', 'demo_synthetic', 'verified_source') NOT NULL DEFAULT 'farmer_reported',
+  last_observed_at TIMESTAMP NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_water_user_farm (user_id, farm_id),
+  CONSTRAINT fk_water_farm FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_water_plot FOREIGN KEY (plot_id) REFERENCES plots(id) ON DELETE SET NULL,
+  CONSTRAINT fk_water_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS electricity_profiles (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  farm_id BIGINT UNSIGNED NOT NULL,
+  plot_id BIGINT UNSIGNED NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  supply_pattern ENUM('unknown', 'intermittent', 'day_shift', 'night_shift', 'rotational', 'varies') NOT NULL DEFAULT 'unknown',
+  usual_hours_per_day DECIMAL(4, 1) NULL,
+  schedule_notes TEXT NULL,
+  verification_status ENUM('unconfirmed', 'farmer_reported', 'feeder_verified') NOT NULL DEFAULT 'unconfirmed',
+  data_origin ENUM('farmer_reported', 'demo_synthetic', 'verified_source') NOT NULL DEFAULT 'farmer_reported',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_elec_user_farm (user_id, farm_id),
+  CONSTRAINT fk_elec_farm FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_elec_plot FOREIGN KEY (plot_id) REFERENCES plots(id) ON DELETE SET NULL,
+  CONSTRAINT fk_elec_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS crop_assignments (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  farm_id BIGINT UNSIGNED NOT NULL,
+  plot_id BIGINT UNSIGNED NOT NULL,
+  block_id BIGINT UNSIGNED NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  season ENUM('Kharif', 'Rabi', 'Summer', 'Perennial') NOT NULL,
+  crop_year VARCHAR(16) NOT NULL DEFAULT '2026-27',
+  crop_name VARCHAR(120) NOT NULL,
+  variety VARCHAR(120) NULL,
+  cropping_pattern ENUM('sole', 'intercrop', 'sequential', 'fallow') NOT NULL DEFAULT 'sole',
+  allocated_area_value DECIMAL(10, 3) NOT NULL,
+  allocated_area_unit ENUM('acre', 'hectare', 'guntha', 'bigha') NOT NULL DEFAULT 'acre',
+  allocated_acres DECIMAL(10, 4) NOT NULL,
+  status ENUM('planned', 'active', 'harvested', 'historical') NOT NULL DEFAULT 'historical',
+  notes TEXT NULL,
+  data_origin ENUM('farmer_reported', 'demo_synthetic', 'verified_source') NOT NULL DEFAULT 'farmer_reported',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_crop_assign_user_plot (user_id, plot_id, season),
+  CONSTRAINT fk_assign_farm FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE,
+  CONSTRAINT fk_assign_plot FOREIGN KEY (plot_id) REFERENCES plots(id) ON DELETE CASCADE,
+  CONSTRAINT fk_assign_block FOREIGN KEY (block_id) REFERENCES plot_blocks(id) ON DELETE SET NULL,
+  CONSTRAINT fk_assign_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
