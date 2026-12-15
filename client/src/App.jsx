@@ -11,6 +11,7 @@ import { OnboardingPage } from './pages/OnboardingPage.jsx';
 import { FarmProfilePage } from './pages/FarmProfilePage.jsx';
 import { CropPlannerPage } from './pages/CropPlannerPage.jsx';
 import { WeatherWaterPage } from './pages/WeatherWaterPage.jsx';
+import { ScenarioLabPage } from './pages/ScenarioLabPage.jsx';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage.jsx';
 
 function AppRoutes() {
@@ -82,8 +83,8 @@ function AppRoutes() {
       <Route
         path="/simulator"
         element={
-          <AppShell>
-            <ModulePlaceholderPage title={t('nav.simulator')} description="Phase 5 module loading next." />
+          <AppShell compactMode>
+            <ScenarioLabPage />
           </AppShell>
         }
       />
