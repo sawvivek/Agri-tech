@@ -1,12 +1,14 @@
 import mysql from 'mysql2/promise';
 
 export function createDbPool(mysqlConfig) {
+  const isLocalHost = mysqlConfig.host === '127.0.0.1' || mysqlConfig.host === 'localhost';
   const pool = mysql.createPool({
     host: mysqlConfig.host,
     port: mysqlConfig.port,
     database: mysqlConfig.database,
     user: mysqlConfig.user,
     password: mysqlConfig.password,
+    allowPublicKeyRetrieval: isLocalHost,
     charset: 'utf8mb4',
     timezone: 'Z',
     waitForConnections: true,
