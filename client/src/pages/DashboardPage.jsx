@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Clock,
@@ -11,9 +11,11 @@ import {
   CloudRain,
   FlaskConical,
   BookOpen,
-  PackageCheck
+  PackageCheck,
+  AlertTriangle
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
@@ -24,8 +26,20 @@ export function DashboardPage() {
   const { refreshNotifications, pushToast } = useNotifications();
   const [confirmingReset, setConfirmingReset] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [summary, setSummary] = useState({ weather: null, farm: null, plans: [] });
 
   const isBlank = user?.demoVariant === 'blank' && !user?.onboardingCompleted;
+
+  useEffect(() => {
+    if (!user) return;
+    Promise.all([
+      apiRequest('/api/weather/context').catch(() => null),
+      apiRequest('/api/farm/profile').catch(() => null),
+      apiRequest('/api/planner/plans').catch(() => null)
+    ]).then(([w, f, p]) => {
+      setSummary({ weather: w, farm: f, plans: p?.plans || [] });
+    });
+  }, [user]);
 
   const handleReset = async (variant) => {
     setBusy(true);
@@ -53,6 +67,9 @@ export function DashboardPage() {
     { to: '/harvest', title: t('nav.harvest'), Icon: PackageCheck, desc: 'Harvest, sales & season review' }
   ];
 
+  const topImpacts = (summary.weather?.impacts || []).slice(0, 3);
+  const missingPrompts = (summary.farm?.missingPrompts || []).slice(0, 3);
+
   return (
     <div className="space-y-6">
       <section className="p-5 rounded-2xl bg-card border border-borderLine card-border flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -65,6 +82,10 @@ export function DashboardPage() {
               variant={health?.database?.connected ? 'favourable' : 'urgent'}
               label={t('dashboard.dbConnected')}
             />
+            <StatusBadge
+              variant={summary.weather?.liveStatus?.liveAvailable ? 'favourable' : 'attention'}
+              label={summary.weather?.liveStatus?.liveAvailable ? 'Live IMD Weather' : 'Live Weather Unavailable'}
+            />
           </div>
           <h1 className="text-2xl font-extrabold text-ink">
             {t('dashboard.greeting', { name: user?.displayName })}
@@ -72,7 +93,7 @@ export function DashboardPage() {
           <p className="text-sm text-inkMuted flex items-center gap-2">
             <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
-              {t('dashboard.systemClock')}: {health?.serverTimeIst || 'Asia/Kolkata'}
+              {t('dashboard.systemClock')}: {summary.weather?.actualClock?.istFormatted || health?.serverTimeIst || 'Asia/Kolkata'}
             </span>
           </p>
         </div>
@@ -101,13 +122,60 @@ export function DashboardPage() {
           </Link>
         </section>
       ) : (
-        <section className="p-5 rounded-2xl bg-card border border-borderLine card-border space-y-2">
-          <div className="flex items-center gap-2 font-bold text-base">
-            <Database className="w-5 h-5 text-brand" aria-hidden="true" />
-            <span>{t('dashboard.filledSummaryTitle')}</span>
-          </div>
-          <p className="text-sm text-inkMuted">{t('dashboard.filledSummaryDesc')}</p>
-        </section>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section className="p-5 rounded-2xl bg-card border border-borderLine card-border space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-base flex items-center gap-2">
+                <Database className="w-5 h-5 text-brand" aria-hidden="true" />
+                <span>Top Plan-Related Items</span>
+              </h2>
+              <Link to="/planner" className="text-xs font-bold text-brand">Review Plans</Link>
+            </div>
+            {topImpacts.length > 0 ? (
+              <div className="space-y-2">
+                {topImpacts.map((imp) => (
+                  <div key={imp.id} className="p-3 rounded-xl bg-surface border border-borderLine text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusBadge variant={imp.severity} label={imp.affected_crop_name || imp.severity} />
+                      <span className="text-inkMuted">{imp.plot_name}</span>
+                    </div>
+                    <p className="font-semibold">{imp.what_changed}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2 text-xs text-inkMuted">
+                <p>
+                  Cultivated area: <strong>{summary.farm?.totals?.totalCultivatedAcres || 0} acres</strong> across{' '}
+                  <strong>{summary.farm?.totals?.plotCount || 0} plots</strong>. Saved plans: <strong>{summary.plans.length}</strong>.
+                </p>
+                <Link to="/weather" className="inline-flex items-center gap-1 text-brand font-bold">
+                  <span>Check weather, water &amp; power context</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
+          </section>
+
+          <section className="p-5 rounded-2xl bg-card border border-borderLine card-border space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-base flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-[var(--accent-amber)]" aria-hidden="true" />
+                <span>Missing or Stale Information</span>
+              </h2>
+              <Link to="/profile" className="text-xs font-bold text-brand">Update Farm</Link>
+            </div>
+            {missingPrompts.length === 0 ? (
+              <p className="text-xs text-inkMuted">All core profile sections are recorded.</p>
+            ) : (
+              <ul className="list-disc pl-5 text-xs text-inkMuted space-y-1.5">
+                {missingPrompts.map((mp) => (
+                  <li key={mp.key}>{mp.message}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       )}
 
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

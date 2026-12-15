@@ -10,6 +10,7 @@ import { DashboardPage } from './pages/DashboardPage.jsx';
 import { OnboardingPage } from './pages/OnboardingPage.jsx';
 import { FarmProfilePage } from './pages/FarmProfilePage.jsx';
 import { CropPlannerPage } from './pages/CropPlannerPage.jsx';
+import { WeatherWaterPage } from './pages/WeatherWaterPage.jsx';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage.jsx';
 
 function AppRoutes() {
@@ -74,7 +75,7 @@ function AppRoutes() {
         path="/weather"
         element={
           <AppShell>
-            <ModulePlaceholderPage title={t('nav.weather')} description="Phase 4 module loading next." />
+            <WeatherWaterPage />
           </AppShell>
         }
       />
