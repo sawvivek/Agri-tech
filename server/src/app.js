@@ -14,6 +14,7 @@ import { createFarmRouter } from './routes/farmRoutes.js';
 import { createPlannerRouter } from './routes/plannerRoutes.js';
 import { createWeatherRouter } from './routes/weatherRoutes.js';
 import { createSimulatorRouter } from './routes/simulatorRoutes.js';
+import { createOperationsRouter } from './routes/operationsRoutes.js';
 import { errorMiddleware } from './utils/errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -60,6 +61,7 @@ export function createApp({ db, env, sessionStoreOverride = null }) {
   app.use('/api/planner', createPlannerRouter({ db }));
   app.use('/api/weather', createWeatherRouter({ db, env }));
   app.use('/api/simulator', createSimulatorRouter({ db, env }));
+  app.use('/api/operations', createOperationsRouter({ db, env }));
 
   app.use((req, res) => {
     res.status(404).json({

@@ -12,6 +12,7 @@ import { FarmProfilePage } from './pages/FarmProfilePage.jsx';
 import { CropPlannerPage } from './pages/CropPlannerPage.jsx';
 import { WeatherWaterPage } from './pages/WeatherWaterPage.jsx';
 import { ScenarioLabPage } from './pages/ScenarioLabPage.jsx';
+import { DiaryLedgerPage } from './pages/DiaryLedgerPage.jsx';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage.jsx';
 
 function AppRoutes() {
@@ -92,7 +93,7 @@ function AppRoutes() {
         path="/diary"
         element={
           <AppShell>
-            <ModulePlaceholderPage title={t('nav.diary')} description="Phase 6 module loading next." />
+            <DiaryLedgerPage />
           </AppShell>
         }
       />

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getEnvConfig } from '../config/env.js';
 import { createDbPool } from './pool.js';
-import { DEMO_ACCOUNTS, ensureDemoUserAccount, seedPhase2FilledFarm } from './demoSeeds.js';
+import { DEMO_ACCOUNTS, ensureDemoUserAccount, seedPhase2FilledFarm, seedPhase6FilledOperationsAndLedger } from './demoSeeds.js';
 import { seedCropKnowledgeRegistry, seedPhase3FilledPlans } from './cropKnowledgeSeeds.js';
 import { recordAuditEvent } from '../services/auditService.js';
 
@@ -33,6 +33,7 @@ export async function resetDemoData(db, { target = 'all', confirmed = false, dem
       await seedCropKnowledgeRegistry(db);
       await seedPhase2FilledFarm(db, seeded.userId);
       await seedPhase3FilledPlans(db, seeded.userId);
+      await seedPhase6FilledOperationsAndLedger(db, seeded.userId);
     }
     await recordAuditEvent(db, {
       userId: seeded.userId,

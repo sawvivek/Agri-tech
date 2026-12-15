@@ -263,3 +263,73 @@ export async function seedPhase2FilledFarm(db, filledUserId) {
   return { seeded: true, farmId, plotIds: { plotAId, plotBId, plotCId } };
 }
 
+export async function seedPhase6FilledOperationsAndLedger(db, filledUserId) {
+  const existingOps = await db.query('SELECT id FROM farm_operations WHERE user_id = ? LIMIT 1', [filledUserId]);
+  if (existingOps.length) return { seeded: false };
+
+  const farms = await db.query('SELECT id FROM farms WHERE user_id = ? ORDER BY id ASC LIMIT 1', [filledUserId]);
+  if (!farms.length) return { seeded: false };
+  const farmId = farms[0].id;
+
+  const plots = await db.query('SELECT id, plot_name FROM plots WHERE user_id = ? AND is_archived = 0', [filledUserId]);
+  const plotA = plots.find((p) => p.plot_name === 'Plot A');
+  const plotB = plots.find((p) => p.plot_name === 'Plot B');
+  const plotC = plots.find((p) => p.plot_name === 'Plot C');
+  if (!plotA || !plotB || !plotC) return { seeded: false };
+
+  const op1 = await db.query(
+    `INSERT INTO farm_operations
+      (user_id, farm_id, plot_id, season, crop_name, operation_type, status, occurred_at, quantity_value, quantity_unit, quantity_origin, cost_paise, notes, voice_transcript, voice_language, data_origin)
+     VALUES (?, ?, ?, 'Kharif', 'Soybean', 'irrigation', 'completed', '2026-07-14 08:30:00', 2.00, 'hours', 'demo_synthetic', NULL, 'Sample diary entry: Irrigated Field A (Plot A) for two hours', 'आज Field A मध्ये दोन तास पाणी दिले आणि खतासाठी बाराशे रुपये खर्च झाले.', 'mr', 'demo_synthetic')`,
+    [filledUserId, farmId, plotA.id]
+  );
+
+  const op2 = await db.query(
+    `INSERT INTO farm_operations
+      (user_id, farm_id, plot_id, season, crop_name, operation_type, status, occurred_at, quantity_value, quantity_unit, quantity_origin, cost_paise, notes, voice_transcript, voice_language, data_origin)
+     VALUES (?, ?, ?, 'Kharif', 'Soybean', 'fertiliser', 'completed', '2026-07-14 09:00:00', NULL, NULL, 'unknown', 120000, 'Sample diary entry: Spent ₹1,200 on fertiliser for Plot A', 'आज Field A मध्ये दोन तास पाणी दिले आणि खतासाठी बाराशे रुपये खर्च झाले.', 'mr', 'demo_synthetic')`,
+    [filledUserId, farmId, plotA.id]
+  );
+
+  await db.query(
+    `INSERT INTO farm_operations
+      (user_id, farm_id, plot_id, season, crop_name, operation_type, status, planned_date, occurred_at, quantity_value, quantity_unit, quantity_origin, cost_paise, notes, data_origin)
+     VALUES
+      (?, ?, ?, 'Kharif', 'Soybean', 'sowing', 'completed', '2026-06-24', '2026-06-24 07:30:00', 4.00, 'acres', 'demo_synthetic', 1800000, 'Sample Kharif soybean sowing & seed treatment on Plot A', 'demo_synthetic'),
+      (?, ?, ?, 'Kharif', 'Soybean', 'weeding', 'due', '2026-07-22', NULL, NULL, NULL, 'unknown', NULL, 'Sample pending interculture / weeding check on Plot A Soybean', 'demo_synthetic'),
+      (?, ?, ?, 'Kharif', 'Tur (Pigeon Pea)', 'sowing', 'completed', '2026-06-26', '2026-06-26 09:00:00', 2.50, 'acres', 'demo_synthetic', 950000, 'Sample Tur sowing on Plot C', 'demo_synthetic')`,
+    [filledUserId, farmId, plotA.id, filledUserId, farmId, plotA.id, filledUserId, farmId, plotC.id]
+  );
+
+  await db.query(
+    `INSERT INTO ledger_transactions
+      (user_id, farm_id, plot_id, operation_id, season, crop_name, tx_direction, category, amount_paise, paid_paise, outstanding_paise, tx_date, counterparty, notes, data_origin)
+     VALUES
+      (?, ?, ?, ?, 'Kharif', 'Soybean', 'expense', 'fertiliser', 120000, 120000, 0, '2026-07-14', 'Sample Agro Kendra', 'Sample fertiliser expense (₹1,200) matching Plot A diary example', 'demo_synthetic'),
+      (?, ?, ?, ?, 'Kharif', 'Soybean', 'expense', 'seeds', 1800000, 1800000, 0, '2026-06-24', 'Sample Seed Store', 'Sample soybean seed & treatment on Plot A', 'demo_synthetic'),
+      (?, ?, ?, NULL, 'Kharif', 'Soybean', 'expense', 'labour', 600000, 600000, 0, '2026-07-05', 'Local Farm Labour', 'Sample weeding & field prep labour on Plot B', 'demo_synthetic'),
+      (?, ?, ?, NULL, 'Kharif', 'Tur (Pigeon Pea)', 'expense', 'seeds', 950000, 950000, 0, '2026-06-26', 'Sample Seed Store', 'Sample tur seed & sowing cost on Plot C', 'demo_synthetic'),
+      (?, ?, ?, ?, 'Kharif', 'Soybean', 'expense', 'irrigation', 45000, 45000, 0, '2026-07-14', 'Pump / Diesel Share', 'Sample 2-hour pump run power/maintenance share on Plot A', 'demo_synthetic')`,
+    [
+      filledUserId, farmId, plotA.id, op2.insertId,
+      filledUserId, farmId, plotA.id, op1.insertId,
+      filledUserId, farmId, plotB.id,
+      filledUserId, farmId, plotC.id,
+      filledUserId, farmId, plotA.id, op1.insertId
+    ]
+  );
+
+  await db.query(
+    `INSERT INTO crop_health_observations
+      (user_id, farm_id, plot_id, crop_name, crop_stage, symptom_text, observed_severity, observed_at, advisory_guidance, guidance_status, notes, data_origin)
+     VALUES
+      (?, ?, ?, 'Soybean', 'Vegetative (30 DAS)', 'Mild leaf yellowing on 3 border rows near field bund (sample observation)', 'mild', '2026-07-24 10:00:00',
+       'Observation logged (not an automated disease diagnosis). Next safe steps: inspect underside of leaves across 5-10 plants, check drainage near bund, and consult KVK Latur / Agriculture Officer before any chemical spray.',
+       'safe_next_steps_only', 'Synthetic demo observation — no fabricated pesticide dosage.', 'demo_synthetic')`,
+    [filledUserId, farmId, plotA.id]
+  );
+
+  return { seeded: true };
+}
+
+
