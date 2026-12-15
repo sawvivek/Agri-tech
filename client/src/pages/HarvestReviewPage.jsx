@@ -1,0 +1,520 @@
+import React, { useEffect, useState } from 'react';
+import {
+  PackageCheck,
+  Store,
+  ShieldAlert,
+  ClipboardCheck,
+  Plus,
+  ExternalLink,
+  CheckCircle2,
+  Download
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { apiRequest } from '../api/client.js';
+import { StatusBadge } from '../components/StatusBadge.jsx';
+
+function formatRs(paise) {
+  if (paise === null || paise === undefined) return 'Not enough data';
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0
+  }).format(Number(paise) / 100);
+}
+
+export function HarvestReviewPage() {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState('lots'); // 'lots' | 'market' | 'loss' | 'review'
+  const [data, setData] = useState(null);
+  const [plots, setPlots] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Harvest lot form
+  const [lotPlotId, setLotPlotId] = useState('');
+  const [lotCrop, setLotCrop] = useState('Tur (Pigeon Pea)');
+  const [lotQty, setLotQty] = useState('');
+  const [lotStorage, setLotStorage] = useState('');
+
+  // Sale form
+  const [saleLotId, setSaleLotId] = useState('');
+  const [saleQty, setSaleQty] = useState('');
+  const [salePriceRs, setSalePriceRs] = useState('');
+  const [saleDeductionsRs, setSaleDeductionsRs] = useState('0');
+  const [saleReceivedRs, setSaleReceivedRs] = useState('');
+
+  // Sell now vs store calculator
+  const [cmpPriceNow, setCmpPriceNow] = useState('4500');
+  const [cmpFuturePrice, setCmpFuturePrice] = useState('');
+  const [cmpStorageMonthly, setCmpStorageMonthly] = useState('');
+  const [cmpResult, setCmpResult] = useState(null);
+
+  // Crop loss form
+  const [lossPlotId, setLossPlotId] = useState('');
+  const [lossCrop, setLossCrop] = useState('Soybean');
+  const [lossEvent, setLossEvent] = useState('Unseasonal heavy rain / hail');
+  const [lossAcres, setLossAcres] = useState('1.0');
+  const [lossDamagePct, setLossDamagePct] = useState('30');
+  const [lossEnrolled, setLossEnrolled] = useState(false);
+
+  const loadAll = async () => {
+    setLoading(true);
+    try {
+      const [hRes, fRes] = await Promise.all([
+        apiRequest('/api/harvest'),
+        apiRequest('/api/farm/profile')
+      ]);
+      setData(hRes);
+      const pl = fRes?.plots || [];
+      setPlots(pl);
+      if (pl.length && !lotPlotId) {
+        setLotPlotId(String(pl[0].id));
+        setLossPlotId(String(pl[0].id));
+      }
+      if (hRes?.lots?.length && !saleLotId) {
+        setSaleLotId(String(hRes.lots[0].id));
+      }
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleAddLot = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest('/api/harvest/lots', {
+        method: 'POST',
+        body: {
+          plotId: Number(lotPlotId),
+          cropName: lotCrop,
+          season: 'Kharif',
+          harvestedQty: Number(lotQty),
+          unit: 'quintal',
+          qtyOrigin: 'farmer_reported',
+          storageLocation: lotStorage || null
+        }
+      });
+      setData(updated);
+      setLotQty('');
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
+  const handleRecordSale = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest('/api/harvest/sales', {
+        method: 'POST',
+        body: {
+          harvestLotId: Number(saleLotId),
+          quantitySold: Number(saleQty),
+          pricePerUnitRupees: Number(salePriceRs),
+          deductionsRupees: Number(saleDeductionsRs || 0),
+          amountReceivedRupees: saleReceivedRs !== '' ? Number(saleReceivedRs) : 0
+        }
+      });
+      setData(updated);
+      setSaleQty('');
+      setSalePriceRs('');
+      setSaleReceivedRs('');
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
+  const handleCompareSellStore = async () => {
+    const selectedLot = (data?.lots || []).find((l) => String(l.id) === String(saleLotId));
+    const avail = selectedLot?.inventory?.availableQty || 5;
+    const res = await apiRequest('/api/harvest/compare-sell-store', {
+      method: 'POST',
+      body: {
+        availableQty: avail,
+        currentOfferedPricePaise: cmpPriceNow ? Math.round(Number(cmpPriceNow) * 100) : null,
+        expectedFuturePricePaise: cmpFuturePrice ? Math.round(Number(cmpFuturePrice) * 100) : null,
+        storageCostPerMonthPaise: cmpStorageMonthly !== '' ? Math.round(Number(cmpStorageMonthly) * 100) : null,
+        months: 2
+      }
+    });
+    setCmpResult(res);
+  };
+
+  const handleAddLossCase = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest('/api/harvest/crop-loss', {
+        method: 'POST',
+        body: {
+          plotId: Number(lossPlotId),
+          cropName: lossCrop,
+          season: 'Kharif',
+          eventType: lossEvent,
+          affectedAcres: Number(lossAcres),
+          estimatedDamagePct: Number(lossDamagePct),
+          isEnrolledInPmfby: lossEnrolled
+        }
+      });
+      setData(updated);
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
+  const handleDownloadLossSummary = (lc) => {
+    const text = [
+      'K.R.U.S.H.I — Crop Loss Preparation Summary (Farmer-Entered Facts)',
+      `Plot: ${lc.plot_name} | Crop: ${lc.crop_name} (${lc.season})`,
+      `Event: ${lc.event_type} on ${String(lc.event_date).slice(0, 10)}`,
+      `Affected Area: ${lc.affected_acres} acres | Farmer-Estimated Damage: ${lc.estimated_damage_pct ?? 'Unknown'}%`,
+      `Status: ${lc.scheme_match_status} (NOT an official eligibility/compensation approval)`,
+      `Official Portal: ${lc.official_portal_url}`,
+      `Deadline Note: ${lc.deadline_text}`
+    ].join('\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `crop-loss-summary-${lc.id}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleGenerateReview = async (confirmNext = false) => {
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest('/api/harvest/season-review', {
+        method: 'POST',
+        body: { season: 'Kharif', cropYear: '2026-27', confirmNextSeason: confirmNext }
+      });
+      setData(updated);
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
+  if (loading) return <div className="p-6 text-center text-inkMuted">{t('app.loading')}</div>;
+
+  const latestReview = data?.reviews?.[0] || null;
+  const parsedSnapshot = latestReview
+    ? (typeof latestReview.report_snapshot_json === 'string' ? JSON.parse(latestReview.report_snapshot_json) : latestReview.report_snapshot_json)
+    : null;
+  const parsedImpact = latestReview
+    ? (typeof latestReview.impact_summary_json === 'string' ? JSON.parse(latestReview.impact_summary_json) : latestReview.impact_summary_json)
+    : null;
+  const parsedNextDraft = latestReview
+    ? (typeof latestReview.next_season_draft_json === 'string' ? JSON.parse(latestReview.next_season_draft_json) : latestReview.next_season_draft_json)
+    : null;
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-2xl font-extrabold">{t('nav.harvest')}</h1>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {[
+          { id: 'lots', label: 'Harvest & Storage', Icon: PackageCheck },
+          { id: 'market', label: 'Market & Sales', Icon: Store },
+          { id: 'loss', label: 'Crop-Loss Help', Icon: ShieldAlert },
+          { id: 'review', label: 'Season Review', Icon: ClipboardCheck }
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-bold ${
+              tab === id ? 'bg-brand text-white border-brand' : 'bg-card border-borderLine text-ink'
+            }`}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+
+      {errorMsg && (
+        <div role="alert" className="p-3 rounded-xl border border-[var(--accent-red)] bg-[var(--badge-red-bg)] text-sm">
+          {errorMsg}
+        </div>
+      )}
+
+      {tab === 'lots' && (
+        <div className="space-y-5">
+          {plots.length > 0 && (
+            <form onSubmit={handleAddLot} className="p-4 rounded-2xl bg-card border border-borderLine grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-sm">
+              <select value={lotPlotId} onChange={(e) => setLotPlotId(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" required>
+                {plots.map((p) => (
+                  <option key={p.id} value={p.id}>{p.plot_name}</option>
+                ))}
+              </select>
+              <input type="text" required value={lotCrop} onChange={(e) => setLotCrop(e.target.value)} placeholder="Crop" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <input type="number" step="0.1" min="0.1" required value={lotQty} onChange={(e) => setLotQty(e.target.value)} placeholder="Harvested (quintal)" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <input type="text" value={lotStorage} onChange={(e) => setLotStorage(e.target.value)} placeholder="Storage location" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <button type="submit" className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white font-bold">
+                <Plus className="w-4 h-4" />
+                <span>Add Lot</span>
+              </button>
+            </form>
+          )}
+
+          {!data?.lots?.length ? (
+            <p className="text-sm text-inkMuted">No harvest lots recorded yet.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {data.lots.map((lot) => (
+                <article key={lot.id} className="p-4 rounded-2xl bg-card border border-borderLine card-border space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="text-base">{lot.crop_name} — {lot.plot_name}</strong>
+                    <StatusBadge variant={lot.data_origin === 'demo_synthetic' ? 'attention' : 'info'} label={`${lot.qty_origin} • ${lot.batch_reference || `LOT-${lot.id}`}`} />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <div className="p-2 rounded-lg bg-surface border border-borderLine">
+                      <span className="block text-inkMuted">Harvested</span>
+                      <strong>{lot.inventory.harvestedQty} {lot.unit}</strong>
+                    </div>
+                    <div className="p-2 rounded-lg bg-surface border border-borderLine">
+                      <span className="block text-inkMuted">Sold</span>
+                      <strong>{lot.inventory.soldQty} {lot.unit}</strong>
+                    </div>
+                    <div className="p-2 rounded-lg bg-surface border border-brand">
+                      <span className="block text-inkMuted">Available Stock</span>
+                      <strong className="text-brand">{lot.inventory.availableQty} {lot.unit}</strong>
+                    </div>
+                  </div>
+                  <p className="text-inkMuted">
+                    Damaged: {lot.inventory.damagedQty} {lot.unit} • Retained: {lot.inventory.retainedQty} {lot.unit} • Moisture:{' '}
+                    {lot.moisture_pct ? `${lot.moisture_pct}% (${lot.moisture_measured ? 'measured' : 'estimated'})` : 'Unknown'}
+                  </p>
+                  {lot.storage_location && <p className="text-inkMuted">Storage: {lot.storage_location}</p>}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'market' && (
+        <div className="space-y-5">
+          <section className="p-4 rounded-2xl bg-card border border-borderLine space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-base">Market Intelligence (AGMARKNET Boundary)</h2>
+              <StatusBadge variant={data?.market?.isLive ? 'favourable' : 'simulated'} label={data?.market?.isLive ? 'LIVE AGMARKNET' : 'DEMO FIXTURE — NOT LIVE'} />
+            </div>
+            <p className="text-xs text-inkMuted">{data?.market?.sourceLabel}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(data?.market?.records || []).map((rec, idx) => (
+                <div key={idx} className="p-3 rounded-xl bg-surface border border-borderLine text-xs space-y-1">
+                  <div className="flex justify-between font-bold text-sm">
+                    <span>{rec.commodity} — {rec.marketName}</span>
+                    <span>{formatRs(rec.modalPricePaise)}/{rec.unit}</span>
+                  </div>
+                  <p className="text-inkMuted">Min {formatRs(rec.minPricePaise)} – Max {formatRs(rec.maxPricePaise)} • Date: {rec.priceDate}</p>
+                  <p className="text-[11px] text-inkMuted">{rec.sourceLabel}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Sell Now vs Store Comparison */}
+          <section className="p-4 rounded-2xl bg-card border border-borderLine space-y-3 text-sm">
+            <h3 className="font-bold">Sell Now vs Store &amp; Review Later (Requires Entered Costs)</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input type="number" placeholder="Current price ₹/qtl" value={cmpPriceNow} onChange={(e) => setCmpPriceNow(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <input type="number" placeholder="Assumed future ₹/qtl" value={cmpFuturePrice} onChange={(e) => setCmpFuturePrice(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <input type="number" placeholder="Storage ₹/month" value={cmpStorageMonthly} onChange={(e) => setCmpStorageMonthly(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <button type="button" onClick={handleCompareSellStore} className="px-4 py-2 rounded-xl bg-brand text-white font-bold">
+                Compare
+              </button>
+            </div>
+            {cmpResult && (
+              <div className="p-3 rounded-xl bg-surface border border-borderLine text-xs space-y-1">
+                {!cmpResult.comparable ? (
+                  <p>{cmpResult.reason}</p>
+                ) : (
+                  <>
+                    <p><strong>Sell Now Gross:</strong> {formatRs(cmpResult.sellNowNetPaise)} vs <strong>Store 2 Mo Net:</strong> {formatRs(cmpResult.storeLaterNetPaise)}</p>
+                    <p className="text-inkMuted">{cmpResult.caveat}</p>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Partial Sale Form + Sale History */}
+          {data?.lots?.length > 0 && (
+            <form onSubmit={handleRecordSale} className="p-4 rounded-2xl bg-card border border-borderLine grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-sm">
+              <select value={saleLotId} onChange={(e) => setSaleLotId(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface">
+                {data.lots.map((l) => (
+                  <option key={l.id} value={l.id}>{l.crop_name} ({l.inventory.availableQty} {l.unit} avail)</option>
+                ))}
+              </select>
+              <input type="number" step="0.1" min="0.1" required placeholder="Qty sold" value={saleQty} onChange={(e) => setSaleQty(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <input type="number" min="1" required placeholder="Price ₹/unit" value={salePriceRs} onChange={(e) => setSalePriceRs(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <input type="number" min="0" placeholder="Deductions ₹" value={saleDeductionsRs} onChange={(e) => setSaleDeductionsRs(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <input type="number" min="0" placeholder="Received ₹" value={saleReceivedRs} onChange={(e) => setSaleReceivedRs(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <button type="submit" className="px-4 py-2 rounded-xl bg-brand text-white font-bold">Record Sale</button>
+            </form>
+          )}
+
+          <div className="space-y-2">
+            {(data?.sales || []).map((s) => (
+              <div key={s.id} className="p-3 rounded-xl bg-card border border-borderLine flex flex-wrap justify-between gap-2 text-xs">
+                <div>
+                  <strong className="text-sm">{s.crop_name} — {s.quantity_sold} {s.unit}</strong> @ {formatRs(s.price_per_unit_paise)}/{s.unit}
+                  <p className="text-inkMuted">{s.market_name || 'Buyer'} • Deductions/Transport/Fees: {formatRs(Number(s.deductions_paise) + Number(s.transport_cost_paise) + Number(s.fees_paise))}</p>
+                </div>
+                <div className="text-right">
+                  <div className="font-bold text-sm">Net: {formatRs(s.net_amount_paise)}</div>
+                  <div className="text-inkMuted">Received: {formatRs(s.amount_received_paise)} | Outstanding: {formatRs(s.outstanding_paise)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'loss' && (
+        <div className="space-y-5">
+          {plots.length > 0 && (
+            <form onSubmit={handleAddLossCase} className="p-4 rounded-2xl bg-card border border-borderLine space-y-3 text-sm">
+              <h2 className="font-bold text-base">Document Crop-Loss Event &amp; Prepare Official Checklist</h2>
+              <p className="text-xs text-inkMuted">
+                This prepares your evidence &amp; official portal links. It NEVER approves an insurance claim or guarantees compensation.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <select value={lossPlotId} onChange={(e) => setLossPlotId(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface">
+                  {plots.map((p) => (
+                    <option key={p.id} value={p.id}>{p.plot_name} ({Number(p.normalized_acres)} ac)</option>
+                  ))}
+                </select>
+                <input type="text" required value={lossCrop} onChange={(e) => setLossCrop(e.target.value)} placeholder="Crop" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+                <input type="text" required value={lossEvent} onChange={(e) => setLossEvent(e.target.value)} placeholder="Weather/loss event" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+                <input type="number" step="0.1" min="0.1" required value={lossAcres} onChange={(e) => setLossAcres(e.target.value)} placeholder="Affected acres" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+                <input type="number" min="0" max="100" value={lossDamagePct} onChange={(e) => setLossDamagePct(e.target.value)} placeholder="Farmer-est. damage %" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+                <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-borderLine bg-surface text-xs cursor-pointer">
+                  <input type="checkbox" checked={lossEnrolled} onChange={(e) => setLossEnrolled(e.target.checked)} className="min-h-0" />
+                  <span>Enrolled in PMFBY?</span>
+                </label>
+              </div>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-brand text-white font-bold">Prepare Loss Checklist</button>
+            </form>
+          )}
+
+          {(data?.lossCases || []).map((lc) => {
+            const checklist = typeof lc.checklist_json === 'string' ? JSON.parse(lc.checklist_json) : (lc.checklist_json || []);
+            return (
+              <article key={lc.id} className="p-4 rounded-2xl bg-card border border-borderLine space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm">{lc.plot_name} — {lc.crop_name} ({lc.event_type})</strong>
+                  <StatusBadge variant="attention" label={`Status: ${lc.scheme_match_status}`} />
+                </div>
+                <p className="text-inkMuted">
+                  Affected: {lc.affected_acres} acres • Farmer-estimated damage ({lc.damage_origin}): {lc.estimated_damage_pct ?? 'Unknown'}%
+                </p>
+                <ul className="list-disc pl-5 text-inkMuted space-y-1">
+                  {checklist.map((c, idx) => (
+                    <li key={idx}>{c.item}</li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-borderLine/60">
+                  <a href={lc.official_portal_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand font-bold underline">
+                    <span>Official PMFBY Portal</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <button type="button" onClick={() => handleDownloadLossSummary(lc)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-borderLine bg-surface font-semibold min-h-0">
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Summary</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === 'review' && (
+        <div className="space-y-5">
+          <div className="p-4 rounded-2xl bg-card border border-borderLine flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-base">End-of-Season Plan vs Actual &amp; Next-Season Draft</h2>
+              <p className="text-xs text-inkMuted">Missing figures remain unknown; next-season crop continuity always requires your explicit confirmation.</p>
+            </div>
+            <button type="button" onClick={() => handleGenerateReview(false)} className="px-4 py-2 rounded-xl bg-brand text-white text-sm font-bold">
+              Refresh Season Report
+            </button>
+          </div>
+
+          {parsedSnapshot && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl bg-card border border-borderLine">
+                <div className="text-xs text-inkMuted">Planned Est. Cost</div>
+                <div className="font-extrabold">{formatRs(parsedSnapshot.plannedCostPaise)}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-card border border-borderLine">
+                <div className="text-xs text-inkMuted">Actual Recorded Expense</div>
+                <div className="font-extrabold">{formatRs(parsedSnapshot.actualExpensePaise)}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-card border border-borderLine">
+                <div className="text-xs text-inkMuted">Income Received</div>
+                <div className="font-extrabold text-brand">{formatRs(parsedSnapshot.actualIncomeReceivedPaise)}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-card border border-borderLine">
+                <div className="text-xs text-inkMuted">Outstanding Payment</div>
+                <div className="font-extrabold">{formatRs(parsedSnapshot.totalOutstandingReceivablePaise)}</div>
+              </div>
+            </div>
+          )}
+
+          {parsedImpact && (
+            <section className="p-4 rounded-2xl bg-card border border-borderLine space-y-2 text-xs">
+              <h3 className="font-bold text-sm">Measured Impact Summary (&ldquo;What Changed?&rdquo;)</h3>
+              <p><strong>Economic:</strong> {parsedImpact.economic?.note}</p>
+              <p><strong>Operational:</strong> {parsedImpact.operational?.recordsOrganisedInOnePlace} records organised in one farm memory ({parsedImpact.operational?.timeSavedNote})</p>
+              <p><strong>Environmental / Resource:</strong> Damaged crop qty recorded: {parsedImpact.environmentalAndResource?.damagedCropRecordedQty} qtl. {parsedImpact.environmentalAndResource?.waterEfficiencyNote}</p>
+              <p className="text-inkMuted">{parsedImpact.socialAndIndirectContext?.note}</p>
+            </section>
+          )}
+
+          {parsedNextDraft && (
+            <section className="p-4 rounded-2xl bg-card border-2 border-brand space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-bold text-sm">Next-Season Planning Handoff Draft</h3>
+                <StatusBadge
+                  variant={latestReview?.farmer_confirmed_next_season ? 'favourable' : 'attention'}
+                  label={latestReview?.farmer_confirmed_next_season ? 'Confirmed by Farmer' : 'Awaiting Farmer Confirmation'}
+                />
+              </div>
+              <p className="text-inkMuted">{parsedNextDraft.previousSeasonComparison}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(parsedNextDraft.suggestedPlots || []).map((sp) => (
+                  <div key={sp.plotId} className="p-2.5 rounded-xl bg-surface border border-borderLine">
+                    <strong>{sp.plotName}</strong> ({sp.acres} ac • {sp.arrangement})
+                    <div className="text-inkMuted">Previous crop: {sp.suggestedCrop || 'None'}</div>
+                  </div>
+                ))}
+              </div>
+              {!latestReview?.farmer_confirmed_next_season && (
+                <button
+                  type="button"
+                  onClick={() => handleGenerateReview(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white font-bold"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Confirm Carry-Forward Draft for Next Season</span>
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

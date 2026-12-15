@@ -332,4 +332,91 @@ export async function seedPhase6FilledOperationsAndLedger(db, filledUserId) {
   return { seeded: true };
 }
 
+export async function seedPhase7FilledHarvestAndReview(db, filledUserId, env = {}) {
+  const existingLots = await db.query('SELECT id FROM harvest_lots WHERE user_id = ? LIMIT 1', [filledUserId]);
+  if (existingLots.length) return { seeded: false };
+
+  const farms = await db.query('SELECT id FROM farms WHERE user_id = ? ORDER BY id ASC LIMIT 1', [filledUserId]);
+  if (!farms.length) return { seeded: false };
+  const farmId = farms[0].id;
+
+  const plots = await db.query('SELECT id, plot_name FROM plots WHERE user_id = ? AND is_archived = 0', [filledUserId]);
+  const plotA = plots.find((p) => p.plot_name === 'Plot A');
+  const plotB = plots.find((p) => p.plot_name === 'Plot B');
+  if (!plotA || !plotB) return { seeded: false };
+
+  // Harvest Lot 1: Plot A Soybean (26.0 quintal harvested, 0.5 damaged, 1.5 retained -> 24.0 available before partial sale)
+  const lot1 = await db.query(
+    `INSERT INTO harvest_lots
+      (user_id, farm_id, plot_id, season, crop_name, harvest_date, harvested_qty, unit, qty_origin,
+       quality_grade, moisture_pct, moisture_measured, damaged_qty, retained_qty, storage_location, batch_reference, notes, data_origin)
+     VALUES (?, ?, ?, 'Kharif', 'Soybean', '2026-10-12', 26.000, 'quintal', 'demo_synthetic',
+             'FAQ Sample', 11.50, 0, 0.500, 1.500, 'On-farm tarpaulin store (Sample)', 'LOT-SOY-A1', 'Synthetic harvest lot on Plot A (moisture estimated, not lab-tested)', 'demo_synthetic')`,
+    [filledUserId, farmId, plotA.id]
+  );
+
+  await db.query(
+    `INSERT INTO storage_movements
+      (user_id, harvest_lot_id, movement_type, quantity, unit, storage_cost_paise, movement_date, notes, data_origin)
+     VALUES (?, ?, 'in', 24.000, 'quintal', 150000, '2026-10-12', 'Stored 24 qtl net after 0.5 qtl damaged & 1.5 qtl seed retention (sample)', 'demo_synthetic')`,
+    [filledUserId, lot1.insertId]
+  );
+
+  // Partial sale: 15.0 quintals sold @ ₹4,600/qtl = ₹69,000 gross; deductions ₹1,200 + transport ₹1,800 + fees ₹600 = ₹3,600 -> net ₹65,400; ₹50,000 received, ₹15,400 outstanding!
+  const netPaise = 6540000;
+  const receivedPaise = 5000000;
+  const outstandingPaise = 1540000;
+
+  const ledgerSale = await db.query(
+    `INSERT INTO ledger_transactions
+      (user_id, farm_id, plot_id, season, crop_name, tx_direction, category, amount_paise, paid_paise, outstanding_paise,
+       tx_date, counterparty, notes, data_origin)
+     VALUES (?, ?, ?, 'Kharif', 'Soybean', 'income', 'sale_proceeds', ?, ?, ?, '2026-10-18', 'Sample Trader (Latur APMC)', 'Partial sale 15 qtl Soybean (₹15,400 balance pending — sample)', 'demo_synthetic')`,
+    [filledUserId, farmId, plotA.id, netPaise, receivedPaise, outstandingPaise]
+  );
+
+  await db.query(
+    `INSERT INTO sale_records
+      (user_id, harvest_lot_id, farm_id, plot_id, crop_name, sale_date, quantity_sold, unit, price_per_unit_paise,
+       gross_amount_paise, deductions_paise, transport_cost_paise, fees_paise, net_amount_paise,
+       amount_received_paise, outstanding_paise, buyer_name, market_name, ledger_tx_id, notes, data_origin)
+     VALUES (?, ?, ?, ?, 'Soybean', '2026-10-18', 15.000, 'quintal', 460000,
+             6900000, 120000, 180000, 60000, ?, ?, ?, 'Sample Trader', 'Latur APMC (Sample)', ?, 'Partial sale leaves 9.0 quintals in storage', 'demo_synthetic')`,
+    [filledUserId, lot1.insertId, farmId, plotA.id, netPaise, receivedPaise, outstandingPaise, ledgerSale.insertId]
+  );
+
+  await db.query(
+    `INSERT INTO storage_movements
+      (user_id, harvest_lot_id, movement_type, quantity, unit, movement_date, notes, data_origin)
+     VALUES (?, ?, 'sale_dispatch', 15.000, 'quintal', '2026-10-18', 'Dispatched 15 qtl for partial sale; 9 qtl remaining', 'demo_synthetic')`,
+    [filledUserId, lot1.insertId]
+  );
+
+  // Sample Crop-Loss Documentation Case (Checklist Only — NOT a claim approval!)
+  await db.query(
+    `INSERT INTO crop_loss_cases
+      (user_id, farm_id, plot_id, crop_name, season, event_type, event_date, affected_acres, estimated_damage_pct,
+       damage_origin, evidence_notes, attachment_paths_json, scheme_candidate_name, scheme_match_status,
+       official_portal_url, checklist_json, deadline_text, deadline_validated, status, data_origin)
+     VALUES (?, ?, ?, 'Soybean', 'Kharif', 'Mid-season dry spell / localized pod stress (sample)', '2026-08-22', 1.500, 25,
+             'farmer_estimated', 'Sample farmer-estimated pod stress on Plot B; requires official survey & policy verification.', '[]',
+             'Pradhan Mantri Fasal Bima Yojana (PMFBY) — Candidate Checklist Only', 'more_info_needed',
+             'https://pmfby.gov.in/',
+             ?, 'Verify current Latur district PMFBY notification window on pmfby.gov.in or helpline 14447 (no universal deadline claimed).', 0, 'preparing', 'demo_synthetic')`,
+    [
+      filledUserId,
+      farmId,
+      plotB.id,
+      JSON.stringify([
+        { item: 'Take time-stamped plot photos of affected rows', done: false },
+        { item: 'Confirm PMFBY policy enrolment & survey number on pmfby.gov.in', done: false },
+        { item: 'Farmer ID / Aadhaar required ONLY for external government scheme portal, not general K.R.U.S.H.I use', done: false }
+      ])
+    ]
+  );
+
+  return { seeded: true, harvestLotId: lot1.insertId, envReady: Boolean(env) };
+}
+
+
 

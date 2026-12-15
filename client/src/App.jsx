@@ -13,6 +13,7 @@ import { CropPlannerPage } from './pages/CropPlannerPage.jsx';
 import { WeatherWaterPage } from './pages/WeatherWaterPage.jsx';
 import { ScenarioLabPage } from './pages/ScenarioLabPage.jsx';
 import { DiaryLedgerPage } from './pages/DiaryLedgerPage.jsx';
+import { HarvestReviewPage } from './pages/HarvestReviewPage.jsx';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage.jsx';
 
 function AppRoutes() {
@@ -101,7 +102,7 @@ function AppRoutes() {
         path="/harvest"
         element={
           <AppShell>
-            <ModulePlaceholderPage title={t('nav.harvest')} description="Phase 7 module loading next." />
+            <HarvestReviewPage />
           </AppShell>
         }
       />

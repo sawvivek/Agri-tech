@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { getEnvConfig } from '../config/env.js';
 import { createDbPool } from './pool.js';
 import { runMigrations } from './migrate.js';
-import { DEMO_ACCOUNTS, ensureDemoUserAccount, seedPhase2FilledFarm, seedPhase6FilledOperationsAndLedger } from './demoSeeds.js';
+import { DEMO_ACCOUNTS, ensureDemoUserAccount, seedPhase2FilledFarm, seedPhase6FilledOperationsAndLedger, seedPhase7FilledHarvestAndReview } from './demoSeeds.js';
 import { seedCropKnowledgeRegistry, seedPhase3FilledPlans } from './cropKnowledgeSeeds.js';
+import { generateSeasonReviewAndNextDraft } from '../services/harvestMarketReviewService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 
@@ -16,7 +17,11 @@ export async function runSeed(db) {
   const farmSeed = await seedPhase2FilledFarm(db, filled.userId);
   const planSeed = await seedPhase3FilledPlans(db, filled.userId);
   const opsSeed = await seedPhase6FilledOperationsAndLedger(db, filled.userId);
-  return { filled, blank, farmSeed, planSeed, opsSeed };
+  const harvestSeed = await seedPhase7FilledHarvestAndReview(db, filled.userId);
+  if (harvestSeed?.seeded) {
+    await generateSeasonReviewAndNextDraft(db, filled.userId, getEnvConfig(), { season: 'Kharif', cropYear: '2026-27', confirmNextSeason: false });
+  }
+  return { filled, blank, farmSeed, planSeed, opsSeed, harvestSeed };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
