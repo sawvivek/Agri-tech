@@ -9,6 +9,7 @@ import { LoginPage } from './pages/LoginPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { OnboardingPage } from './pages/OnboardingPage.jsx';
 import { FarmProfilePage } from './pages/FarmProfilePage.jsx';
+import { CropPlannerPage } from './pages/CropPlannerPage.jsx';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage.jsx';
 
 function AppRoutes() {
@@ -65,7 +66,7 @@ function AppRoutes() {
         path="/planner"
         element={
           <AppShell>
-            <ModulePlaceholderPage title={t('nav.planner')} description="Phase 3 module loading next." />
+            <CropPlannerPage />
           </AppShell>
         }
       />

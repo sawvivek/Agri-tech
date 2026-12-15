@@ -4,15 +4,18 @@ import { getEnvConfig } from '../config/env.js';
 import { createDbPool } from './pool.js';
 import { runMigrations } from './migrate.js';
 import { DEMO_ACCOUNTS, ensureDemoUserAccount, seedPhase2FilledFarm } from './demoSeeds.js';
+import { seedCropKnowledgeRegistry, seedPhase3FilledPlans } from './cropKnowledgeSeeds.js';
 
 const __filename = fileURLToPath(import.meta.url);
 
 export async function runSeed(db) {
   await runMigrations(db);
+  await seedCropKnowledgeRegistry(db);
   const filled = await ensureDemoUserAccount(db, DEMO_ACCOUNTS.filled);
   const blank = await ensureDemoUserAccount(db, DEMO_ACCOUNTS.blank);
   const farmSeed = await seedPhase2FilledFarm(db, filled.userId);
-  return { filled, blank, farmSeed };
+  const planSeed = await seedPhase3FilledPlans(db, filled.userId);
+  return { filled, blank, farmSeed, planSeed };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
