@@ -7,6 +7,8 @@ import { NotificationProvider } from './context/NotificationContext.jsx';
 import { AppShell } from './components/AppShell.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
+import { OnboardingPage } from './pages/OnboardingPage.jsx';
+import { FarmProfilePage } from './pages/FarmProfilePage.jsx';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage.jsx';
 
 function AppRoutes() {
@@ -47,7 +49,7 @@ function AppRoutes() {
         path="/onboarding"
         element={
           <AppShell>
-            <ModulePlaceholderPage title={t('nav.onboarding')} description="Phase 2 module loading next." />
+            <OnboardingPage />
           </AppShell>
         }
       />
@@ -55,7 +57,7 @@ function AppRoutes() {
         path="/profile"
         element={
           <AppShell>
-            <ModulePlaceholderPage title={t('nav.profile')} description="Phase 2 module loading next." />
+            <FarmProfilePage />
           </AppShell>
         }
       />

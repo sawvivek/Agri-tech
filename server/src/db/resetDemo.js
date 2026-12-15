@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getEnvConfig } from '../config/env.js';
 import { createDbPool } from './pool.js';
-import { DEMO_ACCOUNTS, ensureDemoUserAccount } from './demoSeeds.js';
+import { DEMO_ACCOUNTS, ensureDemoUserAccount, seedPhase2FilledFarm } from './demoSeeds.js';
 import { recordAuditEvent } from '../services/auditService.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -28,6 +28,9 @@ export async function resetDemoData(db, { target = 'all', confirmed = false, dem
     }
     const spec = DEMO_ACCOUNTS[variant];
     const seeded = await ensureDemoUserAccount(db, spec);
+    if (variant === 'filled') {
+      await seedPhase2FilledFarm(db, seeded.userId);
+    }
     await recordAuditEvent(db, {
       userId: seeded.userId,
       actorUserId: seeded.userId,

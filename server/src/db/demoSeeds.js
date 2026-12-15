@@ -156,3 +156,110 @@ export async function ensureDemoUserAccount(db, accountSpec) {
 
   return { userId, created };
 }
+
+export async function seedPhase2FilledFarm(db, filledUserId) {
+  const existingFarms = await db.query('SELECT id FROM farms WHERE user_id = ? LIMIT 1', [filledUserId]);
+  if (existingFarms.length) {
+    return { seeded: false, farmId: existingFarms[0].id };
+  }
+
+  const farmRes = await db.query(
+    `INSERT INTO farms
+      (user_id, name, state, district, taluka, village, location_origin, total_reported_area, area_unit, normalized_acres, notes, data_origin)
+     VALUES (?, ?, ?, ?, ?, ?, 'demo_synthetic', 10.0, 'acre', 10.0000, ?, 'demo_synthetic')`,
+    [
+      filledUserId,
+      'Ganesh Patil Sample Farm (Synthetic)',
+      'Maharashtra',
+      'Latur',
+      'Udgir',
+      'Demo Village',
+      'Fictional synthetic demonstration farm — not a real person or verified GPS coordinate.'
+    ]
+  );
+  const farmId = farmRes.insertId;
+
+  const plotARes = await db.query(
+    `INSERT INTO plots
+      (farm_id, user_id, plot_name, village_location, area_value, area_unit, normalized_acres,
+       cultivation_arrangement, status, soil_type, soil_health_card_status, notes, data_origin)
+     VALUES (?, ?, 'Plot A', 'Demo Village', 4.000, 'acre', 4.0000, 'owned', 'active', 'Medium-deep black soil (farmer reported)', 'not_uploaded', 'Owned and cultivated by Ganesh Patil (sample)', 'demo_synthetic')`,
+    [farmId, filledUserId]
+  );
+  const plotAId = plotARes.insertId;
+
+  const plotBRes = await db.query(
+    `INSERT INTO plots
+      (farm_id, user_id, plot_name, village_location, area_value, area_unit, normalized_acres,
+       cultivation_arrangement, status, soil_type, soil_health_card_status, notes, data_origin)
+     VALUES (?, ?, 'Plot B', 'Demo Village', 3.500, 'acre', 3.5000, 'leased', 'active', 'Medium black soil (farmer reported)', 'not_uploaded', 'Leased and cultivated (sample arrangement)', 'demo_synthetic')`,
+    [farmId, filledUserId]
+  );
+  const plotBId = plotBRes.insertId;
+
+  const plotCRes = await db.query(
+    `INSERT INTO plots
+      (farm_id, user_id, plot_name, village_location, area_value, area_unit, normalized_acres,
+       cultivation_arrangement, status, soil_type, soil_health_card_status, notes, data_origin)
+     VALUES (?, ?, 'Plot C', 'Demo Village', 2.500, 'acre', 2.5000, 'family_managed', 'active', 'Light-medium soil (farmer reported)', 'not_uploaded', 'Family-managed and cultivated (sample)', 'demo_synthetic')`,
+    [farmId, filledUserId]
+  );
+  const plotCId = plotCRes.insertId;
+
+  // Crop blocks on Plot A (2.5 + 1.5 = 4.0 acres)
+  const blockA1Res = await db.query(
+    `INSERT INTO plot_blocks (plot_id, user_id, block_name, area_value, area_unit, normalized_acres, notes, data_origin)
+     VALUES (?, ?, 'Block A1 (Lower)', 2.500, 'acre', 2.5000, 'Sample block inside Plot A', 'demo_synthetic')`,
+    [plotAId, filledUserId]
+  );
+  const blockA1Id = blockA1Res.insertId;
+
+  await db.query(
+    `INSERT INTO plot_blocks (plot_id, user_id, block_name, area_value, area_unit, normalized_acres, notes, data_origin)
+     VALUES (?, ?, 'Block A2 (Upper)', 1.500, 'acre', 1.5000, 'Sample block inside Plot A', 'demo_synthetic')`,
+    [plotAId, filledUserId]
+  );
+
+  // Sample crop allocations (farmer-reported sample history, NOT agronomic proof)
+  await db.query(
+    `INSERT INTO crop_assignments
+      (farm_id, plot_id, block_id, user_id, season, crop_year, crop_name, cropping_pattern, allocated_area_value, allocated_area_unit, allocated_acres, status, notes, data_origin)
+     VALUES
+      (?, ?, NULL, ?, 'Kharif', '2026-27', 'Soybean', 'sole', 4.000, 'acre', 4.0000, 'historical', 'Sample Kharif soybean history on Plot A', 'demo_synthetic'),
+      (?, ?, NULL, ?, 'Kharif', '2026-27', 'Soybean', 'sole', 1.500, 'acre', 1.5000, 'historical', 'Sample Kharif soybean history on Plot B part', 'demo_synthetic'),
+      (?, ?, NULL, ?, 'Kharif', '2026-27', 'Tur (Pigeon Pea)', 'sole', 2.000, 'acre', 2.0000, 'historical', 'Sample Kharif tur history on Plot B part', 'demo_synthetic'),
+      (?, ?, NULL, ?, 'Kharif', '2026-27', 'Tur (Pigeon Pea)', 'sole', 2.500, 'acre', 2.5000, 'historical', 'Sample Kharif tur history on Plot C', 'demo_synthetic'),
+      (?, ?, ?, ?, 'Rabi', '2025-26', 'Gram (Chana)', 'sequential', 2.500, 'acre', 2.5000, 'historical', 'Sample Rabi gram following Kharif on Plot A Block A1', 'demo_synthetic'),
+      (?, ?, NULL, ?, 'Rabi', '2025-26', 'Gram (Chana)', 'sequential', 2.000, 'acre', 2.0000, 'historical', 'Sample Rabi gram history on Plot C', 'demo_synthetic')`,
+    [
+      farmId, plotAId, filledUserId,
+      farmId, plotBId, filledUserId,
+      farmId, plotBId, filledUserId,
+      farmId, plotCId, filledUserId,
+      farmId, plotAId, blockA1Id, filledUserId,
+      farmId, plotCId, filledUserId
+    ]
+  );
+
+  // Water sources: borewell + farm_pond with quantities, depth, reliable supply & availability explicitly UNKNOWN
+  await db.query(
+    `INSERT INTO water_sources
+      (farm_id, plot_id, user_id, source_type, label, availability_status, quantity_status, estimated_volume_liters, depth_feet, notes, data_origin)
+     VALUES
+      (?, ?, ?, 'borewell', 'Sample Borewell (Plot A)', 'unknown', 'unknown', NULL, NULL, 'Quantities, depth, and reliable supply remain unknown until measured/recorded.', 'demo_synthetic'),
+      (?, NULL, ?, 'farm_pond', 'Sample Farm Pond (Shared)', 'unknown', 'unknown', NULL, NULL, 'Stored volume and current water availability remain unknown until observed.', 'demo_synthetic')`,
+    [farmId, plotAId, filledUserId, farmId, filledUserId]
+  );
+
+  // Electricity profile: intermittent & unconfirmed
+  await db.query(
+    `INSERT INTO electricity_profiles
+      (farm_id, plot_id, user_id, supply_pattern, usual_hours_per_day, schedule_notes, verification_status, data_origin)
+     VALUES
+      (?, NULL, ?, 'intermittent', NULL, 'Not yet confirmed — farmer-reported intermittent agricultural pump supply.', 'unconfirmed', 'demo_synthetic')`,
+    [farmId, filledUserId]
+  );
+
+  return { seeded: true, farmId, plotIds: { plotAId, plotBId, plotCId } };
+}
+

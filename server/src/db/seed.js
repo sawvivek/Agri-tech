@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { getEnvConfig } from '../config/env.js';
 import { createDbPool } from './pool.js';
 import { runMigrations } from './migrate.js';
-import { DEMO_ACCOUNTS, ensureDemoUserAccount } from './demoSeeds.js';
+import { DEMO_ACCOUNTS, ensureDemoUserAccount, seedPhase2FilledFarm } from './demoSeeds.js';
 
 const __filename = fileURLToPath(import.meta.url);
 
@@ -11,7 +11,8 @@ export async function runSeed(db) {
   await runMigrations(db);
   const filled = await ensureDemoUserAccount(db, DEMO_ACCOUNTS.filled);
   const blank = await ensureDemoUserAccount(db, DEMO_ACCOUNTS.blank);
-  return { filled, blank };
+  const farmSeed = await seedPhase2FilledFarm(db, filled.userId);
+  return { filled, blank, farmSeed };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {

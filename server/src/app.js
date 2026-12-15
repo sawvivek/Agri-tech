@@ -10,6 +10,7 @@ import { createHealthRouter } from './routes/healthRoutes.js';
 import { createMetaRouter } from './routes/metaRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createNotificationRouter } from './routes/notificationRoutes.js';
+import { createFarmRouter } from './routes/farmRoutes.js';
 import { errorMiddleware } from './utils/errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -52,6 +53,7 @@ export function createApp({ db, env, sessionStoreOverride = null }) {
   app.use('/api/meta', createMetaRouter({ env }));
   app.use('/api/auth', createAuthRouter({ db, env }));
   app.use('/api/notifications', createNotificationRouter({ db }));
+  app.use('/api/farm', createFarmRouter({ db }));
 
   app.use((req, res) => {
     res.status(404).json({

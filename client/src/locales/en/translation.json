@@ -88,5 +88,61 @@
     "resetFilledBtn": "Reset filled demo to seed state",
     "resetBlankBtn": "Reset blank demo to zero",
     "resetConfirmMsg": "Reset selected demo account back to initial seed data? Any unsaved edits in that demo account will be replaced."
+  },
+  "onboarding": {
+    "title": "Farm Setup (Step by Step)",
+    "stepOf": "Step {{step}} of {{total}}",
+    "whyUseful": "Why this helps",
+    "saveAndNext": "Save & Next",
+    "back": "Back",
+    "skipForNow": "Skip / I don't know",
+    "finish": "Finish & Open My Farm",
+    "step1Title": "Choose your language",
+    "step1Why": "You can change Marathi, Hindi, or English at any moment.",
+    "step2Title": "Where is your farm located?",
+    "step2Why": "District and taluka help match verified regional crop rules and weather.",
+    "useGps": "Use device location (optional)",
+    "gpsDeclinedNote": "Location permission is optional. Select district and taluka manually anytime.",
+    "step3Title": "How much land are you currently cultivating?",
+    "step3Why": "Include owned, leased, sharecropped, or family-managed land — not only land you own.",
+    "step4Title": "Add your cultivated plots",
+    "step4Why": "Each plot can have its own arrangement (owned, leased, sharecropped, family-managed).",
+    "step5Title": "Water sources on your farm",
+    "step5Why": "We keep water quantity as Unknown unless you know or measure it.",
+    "step6Title": "Agricultural electricity & optional soil info",
+    "step6Why": "Tell us your usual pump schedule if known; Soil Health Card is completely optional.",
+    "step7Title": "What is your main goal this season?",
+    "step7Why": "Helps compare crop plans that fit your priority (e.g., avoiding loss vs higher income)."
+  },
+  "farm": {
+    "title": "My Farm Memory & Plots",
+    "cultivatedTotal": "Total Cultivated Area",
+    "acresUnit": "acres",
+    "arrangements": {
+      "owned": "Owned",
+      "leased": "Leased",
+      "sharecropped": "Sharecropped",
+      "family_managed": "Family-managed",
+      "other": "Other"
+    },
+    "objectives": {
+      "reduce_loss": "Reduce risk of loss",
+      "improve_earnings": "Improve expected earnings",
+      "conserve_water": "Conserve water",
+      "maintain_plan": "Maintain existing plan",
+      "balance_risk_return": "Balance earnings and risk"
+    },
+    "unknownLabel": "Unknown / Not yet measured",
+    "unconfirmedLabel": "Not yet confirmed",
+    "addPlot": "Add Plot",
+    "addBlock": "Add Block",
+    "addCrop": "Add Crop",
+    "addWater": "Add Water Source",
+    "savePower": "Save Electricity Profile",
+    "archivePlot": "Remove Plot",
+    "confirmArchive": "Are you sure you want to remove this plot? Audit history is kept.",
+    "missingInfoTitle": "Missing or Unconfirmed Details",
+    "noPlotsYet": "No plots added yet. Start onboarding or add your first plot below.",
+    "voiceFutureBadge": "Voice input arriving in Diary & Voice module"
   }
 }
