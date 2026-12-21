@@ -23,6 +23,18 @@ test('Marathi example voice phrase parses Field A, 2 hours irrigation and ₹1,2
   assert.equal(parsed.extractedEvents[1].costRupees, 1200);
 });
 
+test('Marathi phrase with Devanagari numerals (२ तास, १२०० रुपये) parses cleanly', () => {
+  const plots = [{ id: 10, plot_name: 'Plot A' }];
+  const parsed = parseVoiceDiaryTranscript(
+    'आज Field A मध्ये २ तास पाणी दिले आणि खतासाठी १२०० रुपये खर्च झाले.',
+    { plots }
+  );
+  assert.equal(parsed.resolvedPlotId, 10);
+  assert.equal(parsed.extractedEvents.length, 2);
+  assert.equal(parsed.extractedEvents[0].quantityValue, 2);
+  assert.equal(parsed.extractedEvents[1].costRupees, 1200);
+});
+
 test('Ambiguous plot triggers a clarification question instead of guessing', () => {
   const plots = [
     { id: 10, plot_name: 'Plot A' },

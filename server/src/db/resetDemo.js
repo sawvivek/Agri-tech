@@ -21,14 +21,25 @@ export async function resetDemoData(db, { target = 'all', confirmed = false, dem
   const resetIds = [];
 
   for (const variant of variants) {
+    const spec = DEMO_ACCOUNTS[variant];
     const existing = await db.query(
-      'SELECT id FROM users WHERE is_demo = 1 AND demo_variant = ?',
+      'SELECT id FROM users WHERE is_demo = 1 AND demo_variant = ? LIMIT 1',
       [variant]
     );
-    for (const row of existing) {
-      await db.query('DELETE FROM users WHERE id = ?', [row.id]);
+
+    if (existing.length) {
+      const existingId = existing[0].id;
+      await db.query('DELETE FROM farms WHERE user_id = ?', [existingId]);
+      await db.query('DELETE FROM weather_records WHERE user_id = ?', [existingId]);
+      await db.query('DELETE FROM ml_training_runs WHERE user_id = ?', [existingId]);
+      await db.query('DELETE FROM notifications WHERE user_id = ?', [existingId]);
+      await db.query('DELETE FROM farmer_profiles WHERE user_id = ?', [existingId]);
+      await db.query(
+        'UPDATE users SET display_name = ?, preferred_language = ? WHERE id = ?',
+        [spec.displayName, spec.preferredLanguage, existingId]
+      );
     }
-    const spec = DEMO_ACCOUNTS[variant];
+
     const seeded = await ensureDemoUserAccount(db, spec);
     if (variant === 'filled') {
       await seedCropKnowledgeRegistry(db);

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   FlaskConical,
   RotateCcw,
@@ -8,8 +9,10 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Info
+  Info,
+  UserCheck
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -42,7 +45,9 @@ function riskVariant(band) {
 }
 
 export function ScenarioLabPage() {
+  const { t } = useTranslation();
   const [presets, setPresets] = useState([]);
+  const [noFarmYet, setNoFarmYet] = useState(false);
   const [presetCode, setPresetCode] = useState('delayed_monsoon');
   const [overrides, setOverrides] = useState({
     monsoonDelayDays: 25,
@@ -85,8 +90,13 @@ export function ScenarioLabPage() {
         }
       });
       setResult(data);
+      setNoFarmYet(false);
     } catch (err) {
-      setErrorMsg(err.message);
+      if (err.code === 'NO_FARM') {
+        setNoFarmYet(true);
+      } else {
+        setErrorMsg(err.message);
+      }
     } finally {
       setRunning(false);
       setLoading(false);
@@ -207,8 +217,8 @@ export function ScenarioLabPage() {
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-card border border-borderLine">
         <div className="flex items-center gap-2 min-w-0">
           <FlaskConical className="w-5 h-5 text-[var(--accent-amber)] shrink-0" aria-hidden="true" />
-          <h1 className="font-extrabold text-sm sm:text-base truncate">Scenario Lab</h1>
-          <StatusBadge variant="simulated" label="SIMULATION — NOT A LIVE FORECAST" />
+          <h1 className="font-extrabold text-sm sm:text-base truncate">{t('simulator.title')}</h1>
+          <StatusBadge variant="simulated" label={t('simulator.simBadge')} />
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -232,20 +242,22 @@ export function ScenarioLabPage() {
       </div>
 
       {/* Mobile one-step tab bar (hidden on md+) */}
-      <div className="md:hidden shrink-0 grid grid-cols-3 gap-1 p-1 rounded-xl bg-card border border-borderLine">
-        {['1. Scenario', '2. Risk', '3. Decide'].map((label, idx) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => setMobileStep(idx)}
-            className={`py-1.5 px-2 rounded-lg text-xs font-bold min-h-[36px] ${
-              mobileStep === idx ? 'bg-brand text-white' : 'text-ink'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {!noFarmYet && (
+        <div className="md:hidden shrink-0 grid grid-cols-3 gap-1 p-1 rounded-xl bg-card border border-borderLine">
+          {[t('simulator.step1'), t('simulator.step2'), t('simulator.step3')].map((label, idx) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setMobileStep(idx)}
+              className={`py-1.5 px-2 rounded-lg text-xs font-bold min-h-[36px] ${
+                mobileStep === idx ? 'bg-brand text-white' : 'text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {errorMsg && (
         <div role="alert" className="shrink-0 p-2 rounded-lg border border-[var(--accent-red)] bg-[var(--badge-red-bg)] text-xs">
@@ -259,7 +271,40 @@ export function ScenarioLabPage() {
       )}
 
       {loading ? (
-        <div className="flex-1 flex items-center justify-center text-sm text-inkMuted">Running scenario...</div>
+        <div className="flex-1 flex items-center justify-center text-sm text-inkMuted">{t('app.loading')}</div>
+      ) : noFarmYet ? (
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full p-6 rounded-2xl bg-card border-2 border-brand text-center space-y-3">
+            <h2 className="font-bold text-lg">{t('simulator.noFarmTitle')}</h2>
+            <p className="text-sm text-inkMuted">{t('simulator.noFarmDesc')}</p>
+            <Link
+              to="/onboarding"
+              className="krushi-btn-primary"
+            >
+              <UserCheck className="w-4 h-4" />
+              <span>{t('dashboard.startOnboarding')}</span>
+            </Link>
+          </div>
+        </div>
+      ) : !result ? (
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full p-6 rounded-2xl bg-card border border-borderLine card-border text-center space-y-3">
+            <h2 className="font-bold text-base">Unable to load scenario calculation</h2>
+            <p className="text-xs text-inkMuted">{errorMsg || 'Please retry or check your farm plan.'}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => executeScenario(presetCode, overrides, proposedCustomCrop)}
+                className="krushi-btn-primary text-xs"
+              >
+                Retry Simulation
+              </button>
+              <Link to="/profile" className="krushi-btn-secondary text-xs">
+                {t('nav.profile')}
+              </Link>
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3 overflow-hidden">
           {/* Panel 1: Scenario Controls */}
@@ -399,21 +444,43 @@ export function ScenarioLabPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="p-2 rounded-lg bg-surface border border-borderLine">
+              <div className="p-2 rounded-lg bg-surface border border-borderLine border-l-4 border-l-brand">
                 <div className="text-[11px] text-inkMuted">Baseline Net (Est.)</div>
                 <div className="font-bold text-sm">{formatRs(result?.baselineSummary?.expectedNetReturnPaise)}</div>
                 <div className="text-[11px] text-inkMuted">Cost: {formatRs(result?.baselineSummary?.totalCostPaise)}</div>
               </div>
-              <div className="p-2 rounded-lg bg-surface border border-[var(--accent-amber)]">
+              <div className="p-2 rounded-lg bg-surface border border-[var(--accent-amber)] border-l-4 border-l-[var(--accent-amber)]">
                 <div className="text-[11px] text-inkMuted">Simulated Net (Est.)</div>
                 <div className="font-bold text-sm">{formatRs(result?.scenarioSummary?.expectedNetReturnPaise)}</div>
                 <div className="text-[11px] text-inkMuted">Cost: {formatRs(result?.scenarioSummary?.totalCostPaise)}</div>
               </div>
             </div>
 
-            {result?.baselineSummary?.totalCostPaise !== null && (
+            {result?.baselineSummary?.expectedNetReturnPaise != null &&
+              result?.scenarioSummary?.expectedNetReturnPaise != null && (() => {
+                const deltaPaise =
+                  Number(result.scenarioSummary.expectedNetReturnPaise) -
+                  Number(result.baselineSummary.expectedNetReturnPaise);
+                return (
+                  <div className="px-2.5 py-1.5 rounded-lg bg-surface border border-borderLine flex items-center justify-between text-[11px]">
+                    <span className="text-inkMuted font-semibold">Simulated Net Delta:</span>
+                    <strong className={deltaPaise >= 0 ? 'text-brand' : 'text-[var(--accent-red)]'}>
+                      {deltaPaise > 0 ? `+${formatRs(deltaPaise)}` : formatRs(deltaPaise)}
+                    </strong>
+                  </div>
+                );
+              })()}
+
+            {result?.baselineSummary?.totalCostPaise != null ? (
               <div className="h-36 w-full">
                 <Bar data={chartData} options={chartOptions} />
+              </div>
+            ) : (
+              <div className="p-2.5 rounded-lg bg-surface border border-borderLine text-xs text-inkMuted space-y-1.5">
+                <p>No crop plan cost/yield assumptions saved yet. Chart unlocks once a plan is added.</p>
+                <Link to="/planner" className="inline-block font-bold text-brand hover:underline min-h-0">
+                  Open {t('nav.planner')} →
+                </Link>
               </div>
             )}
             <p className="text-[11px] text-inkMuted">
@@ -423,11 +490,15 @@ export function ScenarioLabPage() {
 
             <div className="text-xs space-y-1">
               <strong className="block">Rule-Based Drivers:</strong>
-              <ul className="list-disc pl-4 text-inkMuted space-y-0.5">
-                {(result?.riskDrivers || []).map((drv, idx) => (
-                  <li key={idx}>{drv}</li>
-                ))}
-              </ul>
+              {!result?.riskDrivers?.length ? (
+                <p className="text-inkMuted">No rule-based drivers reported yet.</p>
+              ) : (
+                <ul className="list-disc pl-4 text-inkMuted space-y-0.5">
+                  {result.riskDrivers.map((drv, idx) => (
+                    <li key={idx}>{drv}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           </section>
 
@@ -443,7 +514,7 @@ export function ScenarioLabPage() {
                 <div>
                   {result?.targetAchievement?.available
                     ? `${result.targetAchievement.probabilityPct}% (${result.targetAchievement.targetDefinition})`
-                    : `Unavailable — ${result?.targetAchievement?.reasonUnavailable}`}
+                    : `Unavailable — ${result?.targetAchievement?.reasonUnavailable || 'Target or cost assumptions not yet entered.'}`}
                 </div>
               </div>
 
@@ -452,32 +523,47 @@ export function ScenarioLabPage() {
                 <div>
                   {result?.financialLoss?.available
                     ? `${result.financialLoss.probabilityPct}% (${result.financialLoss.lossDefinition})`
-                    : `Unavailable — ${result?.financialLoss?.reasonUnavailable}`}
+                    : `Unavailable — ${result?.financialLoss?.reasonUnavailable || 'Cost, yield, or price assumptions not yet entered.'}`}
                 </div>
               </div>
 
-              <div className="p-2 rounded-lg bg-surface border border-borderLine">
-                <div className="font-bold">3. Model &amp; Data Confidence (Evidence Only)</div>
+              <div className="p-2 rounded-lg bg-surface border border-borderLine space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold">3. Model &amp; Data Confidence (Evidence Only)</div>
+                  <span className="font-bold text-brand">{result?.modelConfidence?.scorePct ?? 0}%</span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-card border border-borderLine/60 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-brand transition-all duration-300"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, Number(result?.modelConfidence?.scorePct || 0)))}%`
+                    }}
+                  />
+                </div>
                 <div>
-                  {result?.modelConfidence?.band} ({result?.modelConfidence?.scorePct}/100) —{' '}
-                  <span className="text-inkMuted">{result?.modelConfidence?.label}</span>
+                  {result?.modelConfidence?.band || 'Unknown'} ({result?.modelConfidence?.scorePct ?? 0}/100) —{' '}
+                  <span className="text-inkMuted">{result?.modelConfidence?.label || 'Evidence completeness only'}</span>
                 </div>
               </div>
             </div>
 
             <div className="space-y-1.5 text-xs">
               <strong className="block">Affected Plots &amp; Deadlines:</strong>
-              {(result?.affectedDecisions || []).slice(0, 3).map((dec, idx) => (
-                <div key={idx} className="p-2 rounded-lg bg-surface border border-borderLine">
-                  <div className="font-semibold">
-                    {dec.plotName}: {dec.cropName} ({dec.allocatedAcres} ac)
+              {!result?.affectedDecisions?.length ? (
+                <p className="text-inkMuted">No plot crop allocations to map yet.</p>
+              ) : (
+                result.affectedDecisions.slice(0, 3).map((dec, idx) => (
+                  <div key={idx} className="p-2 rounded-lg bg-surface border border-borderLine">
+                    <div className="font-semibold">
+                      {dec.plotName}: {dec.cropName} ({dec.allocatedAcres} ac)
+                    </div>
+                    <div className="text-inkMuted">{dec.impactNote}</div>
+                    <div className="text-[11px] text-inkMuted">
+                      Deadline: <strong>{dec.decisionDeadline}</strong>
+                    </div>
                   </div>
-                  <div className="text-inkMuted">{dec.impactNote}</div>
-                  <div className="text-[11px] text-inkMuted">
-                    Deadline: <strong>{dec.decisionDeadline}</strong>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
             {result?.baselinePlan && (
@@ -495,27 +581,29 @@ export function ScenarioLabPage() {
       )}
 
       {/* Mobile Prev/Next footer */}
-      <div className="md:hidden shrink-0 flex items-center justify-between gap-2 pt-1">
-        <button
-          type="button"
-          disabled={mobileStep === 0}
-          onClick={() => setMobileStep((s) => Math.max(0, s - 1))}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-borderLine bg-card text-xs font-semibold disabled:opacity-40 min-h-[38px]"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          <span>Back</span>
-        </button>
-        <span className="text-xs font-semibold text-inkMuted">Step {mobileStep + 1} / 3</span>
-        <button
-          type="button"
-          disabled={mobileStep === 2}
-          onClick={() => setMobileStep((s) => Math.min(2, s + 1))}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold disabled:opacity-40 min-h-[38px]"
-        >
-          <span>Next</span>
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+      {!noFarmYet && !loading && (
+        <div className="md:hidden shrink-0 flex items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            disabled={mobileStep === 0}
+            onClick={() => setMobileStep((s) => Math.max(0, s - 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-borderLine bg-card text-xs font-semibold disabled:opacity-40 min-h-[38px]"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+          <span className="text-xs font-semibold text-inkMuted">Step {mobileStep + 1} / 3</span>
+          <button
+            type="button"
+            disabled={mobileStep === 2}
+            onClick={() => setMobileStep((s) => Math.min(2, s + 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold disabled:opacity-40 min-h-[38px]"
+          >
+            <span>Next</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Modal 1: Advanced Assumptions, Custom Proposal & Isolated ML */}
       {showAdvancedModal && (

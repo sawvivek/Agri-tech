@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import mysql from 'mysql2/promise';
 import { getEnvConfig } from '../config/env.js';
 import { createDbPool } from './pool.js';
 
@@ -86,21 +87,50 @@ export async function runMigrations(db) {
   return appliedNow;
 }
 
+export async function ensureDatabaseExists(mysqlConfig) {
+  const dbName = mysqlConfig.database;
+  if (!/^[a-zA-Z0-9_]+$/.test(dbName)) {
+    throw new Error(`Invalid MySQL database name: ${dbName}`);
+  }
+  const isLocalHost = mysqlConfig.host === '127.0.0.1' || mysqlConfig.host === 'localhost';
+  let conn;
+  try {
+    conn = await mysql.createConnection({
+      host: mysqlConfig.host,
+      port: mysqlConfig.port,
+      user: mysqlConfig.user,
+      password: mysqlConfig.password,
+      allowPublicKeyRetrieval: isLocalHost,
+      charset: 'utf8mb4'
+    });
+    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  } catch (err) {
+    if (err.code !== 'ER_DBACCESS_DENIED_ERROR' && err.code !== 'ER_SPECIFIC_ACCESS_DENIED_ERROR') {
+      throw err;
+    }
+  } finally {
+    if (conn) await conn.end();
+  }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const env = getEnvConfig();
-  const db = createDbPool(env.mysql);
-  runMigrations(db)
-    .then((applied) => {
-      console.log(
-        applied.length
-          ? `Applied migrations: ${applied.join(', ')}`
-          : 'All migrations are already applied.'
-      );
-      return db.close();
+  ensureDatabaseExists(env.mysql)
+    .then(async () => {
+      const db = createDbPool(env.mysql);
+      try {
+        const applied = await runMigrations(db);
+        console.log(
+          applied.length
+            ? `Applied migrations: ${applied.join(', ')}`
+            : 'All migrations are already applied.'
+        );
+      } finally {
+        await db.close();
+      }
     })
-    .catch(async (err) => {
+    .catch((err) => {
       console.error('Migration failed:', err.message);
-      await db.close();
       process.exit(1);
     });
 }

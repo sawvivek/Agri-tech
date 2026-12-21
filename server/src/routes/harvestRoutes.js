@@ -7,7 +7,8 @@ import {
   createHarvestLot,
   generateSeasonReviewAndNextDraft,
   getHarvestMarketReviewData,
-  recordPartialSale
+  recordPartialSale,
+  recordStorageMovement
 } from '../services/harvestMarketReviewService.js';
 
 export function createHarvestRouter({ db, env }) {
@@ -26,6 +27,14 @@ export function createHarvestRouter({ db, env }) {
     '/lots',
     asyncHandler(async (req, res) => {
       const data = await createHarvestLot(db, req.session.userId, env, req.body || {});
+      res.status(201).json(data);
+    })
+  );
+
+  router.post(
+    '/storage-movement',
+    asyncHandler(async (req, res) => {
+      const data = await recordStorageMovement(db, req.session.userId, env, req.body || {});
       res.status(201).json(data);
     })
   );

@@ -10,7 +10,8 @@ import {
   CheckCircle2,
   Plus,
   AlertTriangle,
-  Edit3
+  Edit3,
+  Ban
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiRequest } from '../api/client.js';
@@ -29,16 +30,18 @@ function formatRs(paise) {
 const SAMPLE_MARATHI_PHRASE = 'आज Field A मध्ये दोन तास पाणी दिले आणि खतासाठी बाराशे रुपये खर्च झाले.';
 
 export function DiaryLedgerPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { health } = useAuth();
   const [tab, setTab] = useState('diary'); // 'diary' | 'ledger' | 'health' | 'assistant'
   const [data, setData] = useState(null);
   const [plots, setPlots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [confirmVoidId, setConfirmVoidId] = useState(null);
 
   // Voice & Diary
   const [voiceText, setVoiceText] = useState('');
+  const [voiceLang, setVoiceLang] = useState('auto');
   const [recording, setRecording] = useState(false);
   const [voiceProviderNote, setVoiceProviderNote] = useState('');
   const [parsedDraft, setParsedDraft] = useState(null);
@@ -124,6 +127,35 @@ export function DiaryLedgerPage() {
       return;
     }
 
+    const groqConfigured = Boolean(health?.optionalIntegrations?.groqSpeechConfigured);
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    // If Groq key is absent and browser Web Speech API is supported, use browser speech recognition cleanly
+    if (!groqConfigured && SpeechRec) {
+      try {
+        const rec = new SpeechRec();
+        rec.lang = i18n.language === 'hi' ? 'hi-IN' : i18n.language === 'en' ? 'en-IN' : 'mr-IN';
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        setRecording(true);
+        setVoiceProviderNote('Listening via browser speech recognition (no Groq key configured)...');
+        rec.onresult = (event) => {
+          const text = event.results?.[0]?.[0]?.transcript || '';
+          setVoiceText(text);
+          setVoiceProviderNote('Captured via browser speech recognition — verify and confirm before saving.');
+          if (text) parseTranscript(text);
+        };
+        rec.onerror = () => {
+          setVoiceProviderNote('Browser speech capture could not complete. Type or use the sample Marathi phrase below.');
+        };
+        rec.onend = () => setRecording(false);
+        rec.start();
+        return;
+      } catch (_e) {
+        setRecording(false);
+      }
+    }
+
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setVoiceProviderNote('Microphone recording is unavailable in this browser. Use text input or sample phrase below.');
       return;
@@ -138,21 +170,30 @@ export function DiaryLedgerPage() {
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((tr) => tr.stop());
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        const formData = new FormData();
-        formData.append('audio', blob, 'diary.webm');
-        const sttRes = await apiRequest('/api/operations/voice/transcribe', {
-          method: 'POST',
-          body: formData,
-          isFormData: true
-        });
-        if (sttRes.transcribed) {
-          setVoiceText(sttRes.transcript);
-          setVoiceProviderNote(`Transcribed by Groq (${sttRes.model}) — please confirm before saving.`);
-          setParsedDraft(sttRes.parsed);
-          setDraftPlotId(sttRes.parsed?.resolvedPlotId ? String(sttRes.parsed.resolvedPlotId) : '');
-        } else {
-          setVoiceProviderNote(sttRes.reason || 'Groq speech-to-text is not configured; enter or dictate text below.');
+        try {
+          const mime = recorder.mimeType || 'audio/webm';
+          const ext = mime.includes('ogg') ? 'ogg' : mime.includes('mp4') ? 'mp4' : 'webm';
+          const blob = new Blob(chunksRef.current, { type: mime });
+          const formData = new FormData();
+          formData.append('audio', blob, `diary.${ext}`);
+          if (voiceLang !== 'auto') {
+            formData.append('language', voiceLang);
+          }
+          const sttRes = await apiRequest('/api/operations/voice/transcribe', {
+            method: 'POST',
+            body: formData,
+            isFormData: true
+          });
+          if (sttRes.transcribed) {
+            setVoiceText(sttRes.transcript);
+            setVoiceProviderNote(`Transcribed by Groq (${sttRes.model}) — please confirm before saving.`);
+            setParsedDraft(sttRes.parsed);
+            setDraftPlotId(sttRes.parsed?.resolvedPlotId ? String(sttRes.parsed.resolvedPlotId) : '');
+          } else {
+            setVoiceProviderNote(sttRes.reason || 'Groq speech-to-text is not configured; enter or dictate text below.');
+          }
+        } catch (err) {
+          setErrorMsg(err.message);
         }
       };
       mediaRecorderRef.current = recorder;
@@ -258,12 +299,31 @@ export function DiaryLedgerPage() {
     }
   };
 
+  const handleVoidTx = async (txId) => {
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest(`/api/operations/ledger/${txId}`, {
+        method: 'PUT',
+        body: { voidTransaction: true }
+      });
+      setData(updated);
+      setConfirmVoidId(null);
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
   const handleUploadPhoto = async (file) => {
     if (!file) return;
-    const form = new FormData();
-    form.append('file', file);
-    const res = await apiRequest('/api/operations/upload', { method: 'POST', body: form, isFormData: true });
-    setChPhotoPath(res.path);
+    setErrorMsg('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await apiRequest('/api/operations/upload', { method: 'POST', body: form, isFormData: true });
+      setChPhotoPath(res.path);
+    } catch (err) {
+      setErrorMsg(err.message || 'Upload failed.');
+    }
   };
 
   const handleAddCropHealth = async (e) => {
@@ -297,7 +357,7 @@ export function DiaryLedgerPage() {
     try {
       const res = await apiRequest('/api/operations/assistant', {
         method: 'POST',
-        body: { question: query }
+        body: { question: query, language: i18n.language }
       });
       setAssistantReply(res);
     } catch (err) {
@@ -329,10 +389,10 @@ export function DiaryLedgerPage() {
       {/* Module tabs */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
-          { id: 'diary', label: 'Diary & Voice', Icon: BookOpen },
-          { id: 'ledger', label: 'Financial Ledger', Icon: IndianRupee },
-          { id: 'health', label: 'Crop Health', Icon: HeartPulse },
-          { id: 'assistant', label: 'Farm Assistant', Icon: MessageSquare }
+          { id: 'diary', label: t('diary.tabDiary'), Icon: BookOpen },
+          { id: 'ledger', label: t('diary.tabLedger'), Icon: IndianRupee },
+          { id: 'health', label: t('diary.tabHealth'), Icon: HeartPulse },
+          { id: 'assistant', label: t('diary.tabAssistant'), Icon: MessageSquare }
         ].map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -357,19 +417,32 @@ export function DiaryLedgerPage() {
       {tab === 'diary' && (
         <div className="space-y-5">
           {/* Voice Diary Card */}
-          <section className="p-5 rounded-2xl bg-card border border-borderLine card-border space-y-3">
+          <section className="p-5 rounded-2xl hero-surface border border-borderLine card-border space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold text-base">Multilingual Voice / Text Diary (Requires Confirmation)</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setVoiceText(SAMPLE_MARATHI_PHRASE);
-                  parseTranscript(SAMPLE_MARATHI_PHRASE);
-                }}
-                className="px-3 py-1.5 rounded-lg border border-borderLine bg-surface text-xs font-semibold min-h-0"
-              >
-                Load Marathi Sample Phrase
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Voice language"
+                  value={voiceLang}
+                  onChange={(e) => setVoiceLang(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-borderLine bg-surface text-xs font-semibold min-h-0"
+                >
+                  <option value="auto">Auto-detect</option>
+                  <option value="mr">मराठी (Marathi)</option>
+                  <option value="hi">हिन्दी (Hindi)</option>
+                  <option value="en">English</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVoiceText(SAMPLE_MARATHI_PHRASE);
+                    parseTranscript(SAMPLE_MARATHI_PHRASE);
+                  }}
+                  className="px-3 py-1.5 rounded-lg krushi-btn-secondary text-xs font-semibold min-h-0"
+                >
+                  Load Marathi Sample Phrase
+                </button>
+              </div>
             </div>
             {voiceProviderNote && <p className="text-xs text-[var(--accent-amber)]">{voiceProviderNote}</p>}
 
@@ -377,8 +450,10 @@ export function DiaryLedgerPage() {
               <button
                 type="button"
                 onClick={handleToggleRecording}
-                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm ${
-                  recording ? 'bg-[var(--accent-red)] text-white' : 'bg-surface border border-borderLine text-ink'
+                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all ${
+                  recording
+                    ? 'bg-[var(--accent-red)] text-white animate-pulse ring-2 ring-[var(--accent-red)]/40'
+                    : 'krushi-btn-secondary text-ink'
                 }`}
               >
                 {recording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4 text-brand" />}
@@ -389,20 +464,20 @@ export function DiaryLedgerPage() {
                 value={voiceText}
                 onChange={(e) => setVoiceText(e.target.value)}
                 placeholder="Type or dictate (Marathi / Hindi / English)..."
-                className="flex-1 px-3 py-2.5 rounded-xl border border-borderLine bg-surface text-sm"
+                className="flex-1 px-3 py-2.5 rounded-xl border border-borderLine bg-surface text-sm krushi-input"
               />
               <button
                 type="button"
                 onClick={() => parseTranscript(voiceText)}
                 disabled={!voiceText.trim()}
-                className="px-4 py-2.5 rounded-xl bg-brand text-white text-sm font-bold disabled:opacity-50"
+                className="px-4 py-2.5 rounded-xl krushi-btn-primary text-sm font-bold disabled:opacity-50"
               >
                 Extract Details
               </button>
             </div>
 
             {parsedDraft && (
-              <div className="p-4 rounded-xl bg-surface border-2 border-brand space-y-3 text-sm">
+              <div className="p-4 rounded-xl bg-card border-2 border-brand space-y-3 text-sm card-border">
                 <div className="flex items-center justify-between gap-2">
                   <strong>Review Extracted Fields Before Saving</strong>
                   <StatusBadge variant="attention" label="Confirmation Required" />
@@ -420,7 +495,7 @@ export function DiaryLedgerPage() {
                       id="draft-plot"
                       value={draftPlotId}
                       onChange={(e) => setDraftPlotId(e.target.value)}
-                      className="w-full px-2.5 py-2 rounded-lg border border-borderLine bg-card"
+                      className="w-full px-2.5 py-2 rounded-lg border border-borderLine bg-surface krushi-input"
                     >
                       {plots.map((p) => (
                         <option key={p.id} value={p.id}>{p.plot_name}</option>
@@ -430,7 +505,7 @@ export function DiaryLedgerPage() {
                 </div>
                 <ul className="space-y-1.5 text-xs">
                   {parsedDraft.extractedEvents.map((ev, idx) => (
-                    <li key={idx} className="p-2 rounded-lg bg-card border border-borderLine">
+                    <li key={idx} className="p-2.5 rounded-lg bg-surface border border-borderLine border-l-4 border-l-brand">
                       <strong>{ev.operationType.toUpperCase()}</strong>: {ev.summary}
                       {ev.costRupees !== null ? ` — Expense: ₹${ev.costRupees}` : ''}
                     </li>
@@ -440,7 +515,7 @@ export function DiaryLedgerPage() {
                   <button
                     type="button"
                     onClick={handleConfirmParsedVoice}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl krushi-btn-primary text-xs font-bold"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Confirm &amp; Save to Farm Diary</span>
@@ -448,7 +523,7 @@ export function DiaryLedgerPage() {
                   <button
                     type="button"
                     onClick={() => setParsedDraft(null)}
-                    className="px-3 py-2 rounded-xl border border-borderLine text-xs font-semibold"
+                    className="px-3 py-2 rounded-xl krushi-btn-secondary text-xs font-semibold"
                   >
                     Cancel
                   </button>
@@ -498,7 +573,14 @@ export function DiaryLedgerPage() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {data.operations.map((op) => (
-                  <article key={op.id} className="p-3.5 rounded-xl bg-card border border-borderLine text-xs space-y-1">
+                  <article
+                    key={op.id}
+                    className={`p-3.5 rounded-xl bg-card border border-borderLine border-l-4 ${
+                      op.status === 'due' || op.status === 'delayed'
+                        ? 'border-l-[var(--accent-amber)]'
+                        : 'border-l-brand'
+                    } card-interactive text-xs space-y-1`}
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <StatusBadge variant={op.status === 'due' || op.status === 'delayed' ? 'attention' : 'info'} label={`${op.operation_type.toUpperCase()} • ${op.status}`} />
                       <span className="text-inkMuted">{op.data_origin === 'demo_synthetic' ? 'Sample' : op.quantity_origin}</span>
@@ -522,19 +604,19 @@ export function DiaryLedgerPage() {
       {tab === 'ledger' && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-xl bg-card border border-borderLine">
+            <div className="p-3.5 rounded-xl bg-card border border-borderLine border-l-4 border-l-[var(--accent-amber)] card-interactive">
               <div className="text-xs text-inkMuted">Spent So Far</div>
               <div className="text-lg font-extrabold">{formatRs(summary.spentSoFarPaise || 0)}</div>
             </div>
-            <div className="p-3 rounded-xl bg-card border border-borderLine">
+            <div className="p-3.5 rounded-xl bg-card border border-borderLine border-l-4 border-l-[var(--accent-green)] card-interactive">
               <div className="text-xs text-inkMuted">Income Received</div>
               <div className="text-lg font-extrabold text-brand">{formatRs(summary.incomeReceivedPaise || 0)}</div>
             </div>
-            <div className="p-3 rounded-xl bg-card border border-borderLine">
+            <div className="p-3.5 rounded-xl bg-card border border-borderLine border-l-4 border-l-[var(--accent-blue)] card-interactive">
               <div className="text-xs text-inkMuted">Outstanding Receivable</div>
               <div className="text-lg font-extrabold">{formatRs(summary.outstandingIncomePaise || 0)}</div>
             </div>
-            <div className="p-3 rounded-xl bg-card border border-borderLine">
+            <div className="p-3.5 rounded-xl bg-card border border-borderLine border-l-4 border-l-brand card-interactive">
               <div className="text-xs text-inkMuted">Net Recorded Position</div>
               <div className="text-lg font-extrabold">{formatRs(summary.netRecordedPositionPaise || 0)}</div>
             </div>
@@ -575,6 +657,9 @@ export function DiaryLedgerPage() {
           </form>
 
           <div className="space-y-2">
+            {!data?.transactions?.length && (
+              <p className="text-sm text-inkMuted">No ledger transactions recorded yet.</p>
+            )}
             {(data?.transactions || []).map((tx) => (
               <div key={tx.id} className={`p-3 rounded-xl bg-card border border-borderLine flex flex-wrap items-center justify-between gap-2 text-xs ${tx.is_voided ? 'opacity-50 line-through' : ''}`}>
                 <div>
@@ -596,21 +681,44 @@ export function DiaryLedgerPage() {
                     <>
                       <span className="font-extrabold text-sm">{formatRs(tx.amount_paise)}</span>
                       {!tx.is_voided && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingTxId(tx.id);
-                            setEditAmountRs(String(Number(tx.amount_paise) / 100));
-                          }}
-                          className="p-1.5 rounded border border-borderLine min-h-0"
-                          aria-label="Edit transaction"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTxId(tx.id);
+                              setEditAmountRs(String(Number(tx.amount_paise) / 100));
+                            }}
+                            className="p-1.5 rounded border border-borderLine min-h-0"
+                            aria-label="Edit transaction"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmVoidId(tx.id)}
+                            className="p-1.5 rounded border border-[var(--accent-red)] text-[var(--accent-red)] min-h-0"
+                            aria-label="Void transaction"
+                          >
+                            <Ban className="w-3.5 h-3.5" />
+                          </button>
+                        </>
                       )}
                     </>
                   )}
                 </div>
+                {confirmVoidId === tx.id && (
+                  <div className="w-full pt-2 mt-1 border-t border-borderLine flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[var(--accent-red)] font-semibold">{t('diary.voidConfirm')}</span>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => handleVoidTx(tx.id)} className="px-2.5 py-1 rounded bg-[var(--accent-red)] text-white font-bold min-h-0">
+                        {t('app.confirm')}
+                      </button>
+                      <button type="button" onClick={() => setConfirmVoidId(null)} className="px-2.5 py-1 rounded border border-borderLine min-h-0">
+                        {t('app.cancel')}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -619,33 +727,45 @@ export function DiaryLedgerPage() {
 
       {tab === 'health' && (
         <div className="space-y-5">
-          <form onSubmit={handleAddCropHealth} className="p-4 rounded-2xl bg-card border border-borderLine space-y-3 text-sm">
-            <h2 className="font-bold text-base">Record Crop-Health Observation (No Unverified Diagnosis or Dosage)</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-              <select value={chPlotId} onChange={(e) => setChPlotId(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" required>
-                {plots.map((p) => (
-                  <option key={p.id} value={p.id}>{p.plot_name}</option>
-                ))}
-              </select>
-              <input type="text" required value={chCrop} onChange={(e) => setChCrop(e.target.value)} placeholder="Crop" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
-              <input type="text" value={chStage} onChange={(e) => setChStage(e.target.value)} placeholder="Growth stage" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
-              <select value={chSeverity} onChange={(e) => setChSeverity(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface">
-                <option value="mild">Mild (farmer-observed)</option>
-                <option value="moderate">Moderate</option>
-                <option value="severe">Severe</option>
-                <option value="unknown">Unknown</option>
-              </select>
+          {plots.length === 0 ? (
+            <div className="p-4 rounded-2xl bg-card border border-borderLine text-sm text-inkMuted">
+              Add at least one plot in Onboarding or My Farm Profile before logging plot-linked crop-health observations.
             </div>
-            <textarea required rows={2} value={chSymptom} onChange={(e) => setChSymptom(e.target.value)} placeholder="Describe visible leaf/stem/pod symptom..." className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface" />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <input type="file" accept="image/*" onChange={(e) => handleUploadPhoto(e.target.files?.[0])} className="text-xs" />
-              <button type="submit" className="px-5 py-2 rounded-xl bg-brand text-white font-bold">
-                Save Observation
-              </button>
-            </div>
-          </form>
+          ) : (
+            <form onSubmit={handleAddCropHealth} className="p-4 rounded-2xl bg-card border border-borderLine space-y-3 text-sm">
+              <h2 className="font-bold text-base">Record Crop-Health Observation (No Unverified Diagnosis or Dosage)</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                <select value={chPlotId} onChange={(e) => setChPlotId(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" required>
+                  {plots.map((p) => (
+                    <option key={p.id} value={p.id}>{p.plot_name}</option>
+                  ))}
+                </select>
+                <input type="text" required value={chCrop} onChange={(e) => setChCrop(e.target.value)} placeholder="Crop" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+                <input type="text" value={chStage} onChange={(e) => setChStage(e.target.value)} placeholder="Growth stage" className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+                <select value={chSeverity} onChange={(e) => setChSeverity(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface">
+                  <option value="mild">Mild (farmer-observed)</option>
+                  <option value="moderate">Moderate</option>
+                  <option value="severe">Severe</option>
+                  <option value="unknown">Unknown</option>
+                </select>
+              </div>
+              <textarea required rows={2} value={chSymptom} onChange={(e) => setChSymptom(e.target.value)} placeholder="Describe visible leaf/stem/pod symptom..." className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <input type="file" accept="image/*" onChange={(e) => handleUploadPhoto(e.target.files?.[0])} className="text-xs" />
+                  {chPhotoPath && <StatusBadge variant="favourable" label="Photo attached ✓" />}
+                </div>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-brand text-white font-bold">
+                  Save Observation
+                </button>
+              </div>
+            </form>
+          )}
 
           <div className="space-y-3">
+            {!data?.cropHealth?.length && (
+              <p className="text-sm text-inkMuted">No crop-health observations recorded yet.</p>
+            )}
             {(data?.cropHealth || []).map((item) => (
               <article key={item.id} className="p-4 rounded-2xl bg-card border border-borderLine space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -696,8 +816,14 @@ export function DiaryLedgerPage() {
 
           {assistantReply && (
             <div className="p-4 rounded-xl bg-surface border border-borderLine space-y-2 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <strong>Answer (Scoped strictly to your farm)</strong>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong>Answer (Scoped strictly to your farm)</strong>
+                  <StatusBadge
+                    variant={assistantReply.assistantMode === 'deterministic_plus_openai_grounded' ? 'favourable' : 'info'}
+                    label={assistantReply.assistantMode === 'deterministic_plus_openai_grounded' ? 'Farm Records + OpenAI Grounded' : 'Deterministic Farm Records'}
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={() => speakText(assistantReply.answer)}

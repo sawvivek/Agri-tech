@@ -108,6 +108,14 @@ export function createAuthRouter({ db, env }) {
         demoMode: env.demoMode,
         isProduction: env.isProduction
       });
+      const currentVariant = req.session.demoVariant;
+      const matched = result.find((r) => r.variant === currentVariant);
+      if (matched) {
+        await new Promise((resolve, reject) => {
+          req.session.userId = matched.userId;
+          req.session.save((err) => (err ? reject(err) : resolve()));
+        });
+      }
       const currentUser = await getUserSessionDetails(db, req.session.userId);
       res.json({ reset: result, user: currentUser });
     })

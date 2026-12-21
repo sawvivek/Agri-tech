@@ -4,7 +4,8 @@ import {
   compareSellNowVsStore,
   computeLotInventory,
   computeSaleFinancials,
-  recordPartialSale
+  recordPartialSale,
+  recordStorageMovement
 } from '../../src/services/harvestMarketReviewService.js';
 import { createMarketDataProvider } from '../../src/services/marketProvider.js';
 
@@ -35,6 +36,16 @@ test('Partial sale rejects overselling beyond available lot stock', async () => 
         harvestLotId: 1,
         quantitySold: 4.0,
         pricePerUnitRupees: 4500
+      }),
+    (err) => err.code === 'EXCEEDS_AVAILABLE_STOCK'
+  );
+
+  await assert.rejects(
+    () =>
+      recordStorageMovement(fakeDb, 1, { integrations: {} }, {
+        harvestLotId: 1,
+        movementType: 'loss',
+        quantity: 4.0
       }),
     (err) => err.code === 'EXCEEDS_AVAILABLE_STOCK'
   );

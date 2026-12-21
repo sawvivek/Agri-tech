@@ -35,7 +35,8 @@
     "simulator": "Scenario Lab",
     "diary": "Diary & Ledger",
     "harvest": "Harvest & Review",
-    "demoGuide": "Guided Demo"
+    "demoGuide": "Guided Demo",
+    "more": "More"
   },
   "auth": {
     "welcomeTitle": "Welcome to {{shortName}}",
@@ -144,5 +145,39 @@
     "missingInfoTitle": "Missing or Unconfirmed Details",
     "noPlotsYet": "No plots added yet. Start onboarding or add your first plot below.",
     "voiceFutureBadge": "Voice input arriving in Diary & Voice module"
+  },
+  "planner": {
+    "subtitle": "Compare verified regional crop rules (ICAR-CRIDA & Maharashtra Agricultural Universities) against illustrative demo rules.",
+    "sourcesBtn": "Sources & Rules",
+    "newDraftBtn": "New Draft Plan",
+    "evalTitle": "Check Your Own Crop Idea (Independent Evaluation)"
+  },
+  "weather": {
+    "liveConnected": "Live IMD Data Connected",
+    "liveUnavailable": "Live Weather Unavailable — No Fabricated Data",
+    "waterPowerSummary": "Current Water & Electricity Context",
+    "impactHeading": "What This Means For Your Saved Plan"
+  },
+  "simulator": {
+    "title": "Scenario Lab",
+    "simBadge": "SIMULATION — NOT A LIVE FORECAST",
+    "noFarmTitle": "Add a farm and plot first to run what-if scenarios",
+    "noFarmDesc": "Start step-by-step onboarding to add your plots before simulating monsoon, water, or price changes.",
+    "step1": "1. Scenario",
+    "step2": "2. Risk",
+    "step3": "3. Decide"
+  },
+  "diary": {
+    "tabDiary": "Diary & Voice",
+    "tabLedger": "Financial Ledger",
+    "tabHealth": "Crop Health",
+    "tabAssistant": "Farm Assistant",
+    "voidConfirm": "Void this ledger entry? It stays recorded in audit history."
+  },
+  "harvest": {
+    "tabLots": "Harvest & Storage",
+    "tabMarket": "Market & Sales",
+    "tabLoss": "Crop-Loss Help",
+    "tabReview": "Season Review"
   }
 }

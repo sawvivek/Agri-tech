@@ -217,16 +217,23 @@ export function OnboardingPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <div className="p-4 rounded-2xl bg-card border border-borderLine card-border space-y-2">
+      <div className="p-5 rounded-2xl hero-surface border border-borderLine card-border space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-lg sm:text-xl font-extrabold">{t('onboarding.title')}</h1>
           <StatusBadge variant="info" label={t('onboarding.stepOf', { step, total: totalSteps })} />
         </div>
-        <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden">
-          <div
-            className="h-full bg-brand transition-all"
-            style={{ width: `${Math.round((step / totalSteps) * 100)}%` }}
-          />
+        <div className="grid grid-cols-7 gap-1.5" aria-hidden="true">
+          {[1, 2, 3, 4, 5, 6, 7].map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStep(s)}
+              className={`h-2.5 rounded-full min-h-0 transition ${
+                s < step ? 'bg-brand' : s === step ? 'bg-brandStrong ring-2 ring-brand/30' : 'bg-muted'
+              }`}
+              title={`Step ${s}`}
+            />
+          ))}
         </div>
         <p className="text-xs text-inkMuted">
           Save &amp; resume anytime. Unknown details never block your farm dashboard.

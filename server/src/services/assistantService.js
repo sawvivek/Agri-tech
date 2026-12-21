@@ -1,38 +1,43 @@
 import { formatInrFromPaise, sumPaise } from '../utils/money.js';
 
 /**
- * Deterministic, strictly user-scoped contextual farmer assistant.
- * Reads ONLY the authenticated user's own MySQL farm records and verified source registry.
- * Distinguishes calculated values, farmer-reported facts, verified sources, and demo synthetic records.
+ * Contextual farmer assistant:
+ * 1. Always executes deterministic, strictly user-scoped MySQL queries first.
+ * 2. When OPENAI_API_KEY is configured, optionally formats/explains ONLY those grounded facts
+ *    in the farmer's chosen language without inventing agronomy, dosages, prices, or eligibility.
+ * 3. Falls back cleanly to deterministic response if no key is configured or OpenAI errors.
  */
-export async function answerFarmerQuestion(db, userId, { question }) {
+export async function answerFarmerQuestion(db, userId, { question, language = null, env = null, fetchImpl = fetch }) {
   const q = (question || '').trim();
   const lower = q.toLowerCase();
 
-  const plots = await db.query('SELECT * FROM plots WHERE user_id = ? AND is_archived = 0', [userId]);
+  const userRows = await db.query('SELECT preferred_language FROM users WHERE id = ? LIMIT 1', [userId]);
+  const targetLang = language || userRows[0]?.preferred_language || 'mr';
+
+  const plots = await db.query('SELECT id, plot_name, normalized_acres, cultivation_arrangement FROM plots WHERE user_id = ? AND is_archived = 0', [userId]);
   const operations = await db.query(
-    `SELECT fo.*, p.plot_name
+    `SELECT fo.operation_type, fo.status, fo.crop_name, fo.planned_date, fo.occurred_at, fo.quantity_value, fo.quantity_unit, fo.cost_paise, p.plot_name
      FROM farm_operations fo LEFT JOIN plots p ON p.id = fo.plot_id
      WHERE fo.user_id = ? ORDER BY COALESCE(fo.planned_date, fo.occurred_at) DESC`,
     [userId]
   );
   const transactions = await db.query(
-    `SELECT lt.*, p.plot_name
+    `SELECT lt.plot_id, lt.tx_direction, lt.category, lt.amount_paise, lt.paid_paise, lt.outstanding_paise, lt.data_origin, p.plot_name
      FROM ledger_transactions lt LEFT JOIN plots p ON p.id = lt.plot_id
      WHERE lt.user_id = ? AND lt.is_voided = 0`,
     [userId]
   );
   const plans = await db.query(
-    'SELECT * FROM farm_plans WHERE user_id = ? ORDER BY updated_at DESC',
+    'SELECT id, plan_title, season, status FROM farm_plans WHERE user_id = ? ORDER BY updated_at DESC',
     [userId]
   );
   const impacts = await db.query(
-    'SELECT * FROM plan_weather_impacts WHERE user_id = ? ORDER BY created_at DESC LIMIT 5',
+    'SELECT what_changed, why_it_matters, reliability_label FROM plan_weather_impacts WHERE user_id = ? ORDER BY created_at DESC LIMIT 5',
     [userId]
   );
 
   const facts = [];
-  let answer = '';
+  let deterministicAnswer = '';
 
   if (/spent|spend|cost|expense|खर्च|कितना|किती/i.test(lower)) {
     const matchedPlot = plots.find((p) => lower.includes(p.plot_name.toLowerCase()));
@@ -43,7 +48,7 @@ export async function answerFarmerQuestion(db, userId, { question }) {
     const totalPaise = sumPaise(targetTxs.map((t) => Number(t.amount_paise)));
     const hasDemo = targetTxs.some((t) => t.data_origin === 'demo_synthetic');
 
-    answer = matchedPlot
+    deterministicAnswer = matchedPlot
       ? `Recorded expenditure on ${matchedPlot.plot_name}: ${formatInrFromPaise(totalPaise)} across ${targetTxs.length} non-voided transaction(s).`
       : `Total recorded farm expenditure: ${formatInrFromPaise(totalPaise)} across ${targetTxs.length} transaction(s).`;
 
@@ -58,9 +63,9 @@ export async function answerFarmerQuestion(db, userId, { question }) {
       : pendingOps;
 
     if (!filtered.length) {
-      answer = 'No planned, due, or delayed operations matched in your farm diary.';
+      deterministicAnswer = 'No planned, due, or delayed operations matched in your farm diary.';
     } else {
-      answer = `Found ${filtered.length} pending/due operation(s): ${filtered.slice(0, 4).map((o) => `${o.operation_type} on ${o.plot_name || 'farm'} (${o.status})`).join('; ')}.`;
+      deterministicAnswer = `Found ${filtered.length} pending/due operation(s): ${filtered.slice(0, 4).map((o) => `${o.operation_type} on ${o.plot_name || 'farm'} (${o.status})`).join('; ')}.`;
     }
     facts.push({
       type: 'farmer_and_plan_operations',
@@ -69,11 +74,11 @@ export async function answerFarmerQuestion(db, userId, { question }) {
   } else if (/change|approved|plan|alert|weather|हवामान|बदल/i.test(lower)) {
     const approved = plans.find((p) => p.status === 'approved');
     if (!impacts.length) {
-      answer = approved
+      deterministicAnswer = approved
         ? `Your latest approved plan is "${approved.plan_title}" (${approved.season}). No new weather or resource alerts have flagged changes since approval.`
         : 'No approved plan or weather impact changes recorded yet.';
     } else {
-      answer = `Since approval, ${impacts.length} recent weather/resource update(s) were logged: ${impacts[0].what_changed} (${impacts[0].why_it_matters})`;
+      deterministicAnswer = `Since approval, ${impacts.length} recent weather/resource update(s) were logged: ${impacts[0].what_changed} (${impacts[0].why_it_matters})`;
     }
     facts.push({
       type: 'plan_and_weather_provenance',
@@ -83,17 +88,71 @@ export async function answerFarmerQuestion(db, userId, { question }) {
     const totalSpent = sumPaise(
       transactions.filter((t) => t.tx_direction === 'expense').map((t) => Number(t.amount_paise))
     );
-    answer = `Your farm currently has ${plots.length} active plot(s), ${plans.length} saved plan(s), ${operations.length} diary event(s), and ${formatInrFromPaise(totalSpent)} in recorded expenses.`;
+    deterministicAnswer = `Your farm currently has ${plots.length} active plot(s), ${plans.length} saved plan(s), ${operations.length} diary event(s), and ${formatInrFromPaise(totalSpent)} in recorded expenses.`;
     facts.push({
       type: 'account_summary',
       detail: 'Scoped strictly to your signed-in farmer ID.'
     });
   }
 
+  let finalAnswer = deterministicAnswer;
+  let assistantMode = 'deterministic_only';
+
+  const openaiKey = env?.integrations?.openaiApiKey;
+  if (openaiKey && q) {
+    try {
+      const langName = targetLang === 'mr' ? 'Marathi' : targetLang === 'hi' ? 'Hindi' : 'English';
+      const groundedPayload = {
+        farmerPlots: plots.map((p) => ({ name: p.plot_name, acres: Number(p.normalized_acres), arrangement: p.cultivation_arrangement })),
+        deterministicFinding: deterministicAnswer,
+        pendingOperations: operations.filter((o) => o.status === 'due' || o.status === 'planned' || o.status === 'delayed').slice(0, 5),
+        recentPlans: plans.slice(0, 3),
+        recentAlerts: impacts.slice(0, 3)
+      };
+
+      const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${openaiKey}`
+        },
+        body: JSON.stringify({
+          model: env.integrations.openaiModel || 'gpt-4o-mini',
+          temperature: 0.2,
+          max_tokens: 260,
+          messages: [
+            {
+              role: 'system',
+              content:
+                `You are K.R.U.S.H.I, a farmer-friendly assistant. Answer in clear, simple ${langName} using ONLY the provided grounded JSON records for this authenticated farmer. Never invent numbers, crop suitability, chemical dosages, market prices, or government scheme approvals. If something is missing in the JSON, state it is unknown/not recorded.`
+            },
+            {
+              role: 'user',
+              content: `Question: ${q}\n\nGrounded Farm Facts:\n${JSON.stringify(groundedPayload)}`
+            }
+          ]
+        })
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        const text = json?.choices?.[0]?.message?.content?.trim();
+        if (text) {
+          finalAnswer = text;
+          assistantMode = 'deterministic_plus_openai_grounded';
+        }
+      }
+    } catch (_err) {
+      // Fall back cleanly to deterministicAnswer
+    }
+  }
+
   return {
     question: q,
-    answer,
+    answer: finalAnswer,
+    deterministicAnswer,
+    assistantMode,
     provenanceFacts: facts,
-    limitations: 'Deterministic query over your saved records; no chemical dosage or market guarantees are generated.'
+    limitations: 'Grounded strictly in your saved farm records; no chemical dosage, yield guarantee, or scheme eligibility claim is generated.'
   };
 }

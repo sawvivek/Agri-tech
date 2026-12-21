@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { apiRequest } from '../api/client.js';
 import { StatusBadge } from '../components/StatusBadge.jsx';
+import { CropVisualChip } from '../components/CropVisualChip.jsx';
 
 function formatRs(paise) {
   if (paise === null || paise === undefined) return 'Not enough data';
@@ -56,6 +57,13 @@ export function HarvestReviewPage() {
   const [lossAcres, setLossAcres] = useState('1.0');
   const [lossDamagePct, setLossDamagePct] = useState('30');
   const [lossEnrolled, setLossEnrolled] = useState(false);
+  const [lossPhotoPath, setLossPhotoPath] = useState('');
+
+  // Storage movement quick form
+  const [moveLotId, setMoveLotId] = useState(null);
+  const [moveType, setMoveType] = useState('loss');
+  const [moveQty, setMoveQty] = useState('');
+  const [moveNotes, setMoveNotes] = useState('');
 
   const loadAll = async () => {
     setLoading(true);
@@ -133,19 +141,59 @@ export function HarvestReviewPage() {
   };
 
   const handleCompareSellStore = async () => {
-    const selectedLot = (data?.lots || []).find((l) => String(l.id) === String(saleLotId));
-    const avail = selectedLot?.inventory?.availableQty || 5;
-    const res = await apiRequest('/api/harvest/compare-sell-store', {
-      method: 'POST',
-      body: {
-        availableQty: avail,
-        currentOfferedPricePaise: cmpPriceNow ? Math.round(Number(cmpPriceNow) * 100) : null,
-        expectedFuturePricePaise: cmpFuturePrice ? Math.round(Number(cmpFuturePrice) * 100) : null,
-        storageCostPerMonthPaise: cmpStorageMonthly !== '' ? Math.round(Number(cmpStorageMonthly) * 100) : null,
-        months: 2
-      }
-    });
-    setCmpResult(res);
+    setErrorMsg('');
+    try {
+      const selectedLot = (data?.lots || []).find((l) => String(l.id) === String(saleLotId));
+      const avail = selectedLot?.inventory?.availableQty || 5;
+      const res = await apiRequest('/api/harvest/compare-sell-store', {
+        method: 'POST',
+        body: {
+          availableQty: avail,
+          currentOfferedPricePaise: cmpPriceNow ? Math.round(Number(cmpPriceNow) * 100) : null,
+          expectedFuturePricePaise: cmpFuturePrice ? Math.round(Number(cmpFuturePrice) * 100) : null,
+          storageCostPerMonthPaise: cmpStorageMonthly !== '' ? Math.round(Number(cmpStorageMonthly) * 100) : null,
+          months: 2
+        }
+      });
+      setCmpResult(res);
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
+  const handleUploadLossPhoto = async (file) => {
+    if (!file) return;
+    setErrorMsg('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await apiRequest('/api/operations/upload', { method: 'POST', body: form, isFormData: true });
+      setLossPhotoPath(res.path);
+    } catch (err) {
+      setErrorMsg(err.message || 'Evidence upload failed.');
+    }
+  };
+
+  const handleRecordMovement = async (e, harvestLotId) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest('/api/harvest/storage-movement', {
+        method: 'POST',
+        body: {
+          harvestLotId,
+          movementType: moveType,
+          quantity: Number(moveQty),
+          notes: moveNotes || null
+        }
+      });
+      setData(updated);
+      setMoveLotId(null);
+      setMoveQty('');
+      setMoveNotes('');
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
   };
 
   const handleAddLossCase = async (e) => {
@@ -161,10 +209,12 @@ export function HarvestReviewPage() {
           eventType: lossEvent,
           affectedAcres: Number(lossAcres),
           estimatedDamagePct: Number(lossDamagePct),
-          isEnrolledInPmfby: lossEnrolled
+          isEnrolledInPmfby: lossEnrolled,
+          attachmentPaths: lossPhotoPath ? [lossPhotoPath] : []
         }
       });
       setData(updated);
+      setLossPhotoPath('');
     } catch (err) {
       setErrorMsg(err.message);
     }
@@ -221,10 +271,10 @@ export function HarvestReviewPage() {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
-          { id: 'lots', label: 'Harvest & Storage', Icon: PackageCheck },
-          { id: 'market', label: 'Market & Sales', Icon: Store },
-          { id: 'loss', label: 'Crop-Loss Help', Icon: ShieldAlert },
-          { id: 'review', label: 'Season Review', Icon: ClipboardCheck }
+          { id: 'lots', label: t('harvest.tabLots'), Icon: PackageCheck },
+          { id: 'market', label: t('harvest.tabMarket'), Icon: Store },
+          { id: 'loss', label: t('harvest.tabLoss'), Icon: ShieldAlert },
+          { id: 'review', label: t('harvest.tabReview'), Icon: ClipboardCheck }
         ].map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -269,10 +319,18 @@ export function HarvestReviewPage() {
             <p className="text-sm text-inkMuted">No harvest lots recorded yet.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {data.lots.map((lot) => (
-                <article key={lot.id} className="p-4 rounded-2xl bg-card border border-borderLine card-border space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <strong className="text-base">{lot.crop_name} — {lot.plot_name}</strong>
+              {data.lots.map((lot) => {
+                const harvested = Math.max(Number(lot.inventory.harvestedQty || 0), 0);
+                const soldPct = harvested > 0 ? Math.min(100, Math.round((Number(lot.inventory.soldQty || 0) / harvested) * 100)) : 0;
+                const availPct = harvested > 0 ? Math.min(100 - soldPct, Math.round((Number(lot.inventory.availableQty || 0) / harvested) * 100)) : 0;
+                const otherPct = Math.max(0, 100 - soldPct - availPct);
+                return (
+                <article key={lot.id} className="p-4 rounded-2xl bg-card border border-borderLine border-l-4 border-l-brand card-border card-interactive space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CropVisualChip name={lot.crop_name} size="sm" />
+                      <strong className="text-base">— {lot.plot_name}</strong>
+                    </div>
                     <StatusBadge variant={lot.data_origin === 'demo_synthetic' ? 'attention' : 'info'} label={`${lot.qty_origin} • ${lot.batch_reference || `LOT-${lot.id}`}`} />
                   </div>
                   <div className="grid grid-cols-3 gap-2 pt-1">
@@ -289,13 +347,55 @@ export function HarvestReviewPage() {
                       <strong className="text-brand">{lot.inventory.availableQty} {lot.unit}</strong>
                     </div>
                   </div>
+                  {harvested > 0 && (
+                    <div className="space-y-1">
+                      <div className="h-2 w-full rounded-full bg-surface border border-borderLine/70 overflow-hidden flex">
+                        {soldPct > 0 && (
+                          <div className="h-full bg-[var(--accent-blue)] transition-all duration-300" style={{ width: `${soldPct}%` }} title={`Sold: ${soldPct}%`} />
+                        )}
+                        {availPct > 0 && (
+                          <div className="h-full bg-brand transition-all duration-300" style={{ width: `${availPct}%` }} title={`Available: ${availPct}%`} />
+                        )}
+                        {otherPct > 0 && (
+                          <div className="h-full bg-[var(--accent-amber)] transition-all duration-300" style={{ width: `${otherPct}%` }} title={`Retained / Loss: ${otherPct}%`} />
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-[11px] text-inkMuted">
+                        <span>Sold {soldPct}%</span>
+                        <span>Available {availPct}%</span>
+                        {otherPct > 0 && <span>Retained/Loss {otherPct}%</span>}
+                      </div>
+                    </div>
+                  )}
                   <p className="text-inkMuted">
-                    Damaged: {lot.inventory.damagedQty} {lot.unit} • Retained: {lot.inventory.retainedQty} {lot.unit} • Moisture:{' '}
+                    Damaged: {lot.inventory.damagedQty} {lot.unit} • Retained: {lot.inventory.retainedQty} {lot.unit} • Storage Loss: {lot.inventory.storageLossQty} {lot.unit} • Moisture:{' '}
                     {lot.moisture_pct ? `${lot.moisture_pct}% (${lot.moisture_measured ? 'measured' : 'estimated'})` : 'Unknown'}
                   </p>
                   {lot.storage_location && <p className="text-inkMuted">Storage: {lot.storage_location}</p>}
+                  <button
+                    type="button"
+                    onClick={() => setMoveLotId((prev) => (prev === lot.id ? null : lot.id))}
+                    className="px-2.5 py-1 rounded-lg border border-borderLine bg-surface font-semibold min-h-0"
+                  >
+                    Log Storage Movement / Loss
+                  </button>
+                  {moveLotId === lot.id && (
+                    <form onSubmit={(e) => handleRecordMovement(e, lot.id)} className="p-2.5 rounded-xl bg-surface border border-borderLine space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <select value={moveType} onChange={(e) => setMoveType(e.target.value)} className="px-2 py-1.5 rounded border border-borderLine bg-card min-h-0">
+                          <option value="loss">Storage Loss</option>
+                          <option value="out">Stock Out</option>
+                          <option value="retention">Household Retention</option>
+                        </select>
+                        <input type="number" step="0.01" min="0.01" required placeholder={`Qty (${lot.unit})`} value={moveQty} onChange={(e) => setMoveQty(e.target.value)} className="px-2 py-1.5 rounded border border-borderLine bg-card min-h-0" />
+                      </div>
+                      <input type="text" placeholder="Notes" value={moveNotes} onChange={(e) => setMoveNotes(e.target.value)} className="w-full px-2 py-1.5 rounded border border-borderLine bg-card min-h-0" />
+                      <button type="submit" className="px-3 py-1 rounded bg-brand text-white font-bold min-h-0">Save Movement</button>
+                    </form>
+                  )}
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -349,7 +449,7 @@ export function HarvestReviewPage() {
           </section>
 
           {/* Partial Sale Form + Sale History */}
-          {data?.lots?.length > 0 && (
+          {data?.lots?.length > 0 ? (
             <form onSubmit={handleRecordSale} className="p-4 rounded-2xl bg-card border border-borderLine grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-sm">
               <select value={saleLotId} onChange={(e) => setSaleLotId(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface">
                 {data.lots.map((l) => (
@@ -362,9 +462,14 @@ export function HarvestReviewPage() {
               <input type="number" min="0" placeholder="Received ₹" value={saleReceivedRs} onChange={(e) => setSaleReceivedRs(e.target.value)} className="px-3 py-2 rounded-xl border border-borderLine bg-surface" />
               <button type="submit" className="px-4 py-2 rounded-xl bg-brand text-white font-bold">Record Sale</button>
             </form>
+          ) : (
+            <p className="text-xs text-inkMuted">Record a harvest lot first to log partial or full crop sales.</p>
           )}
 
           <div className="space-y-2">
+            {!data?.sales?.length && (
+              <p className="text-xs text-inkMuted">No sale records logged yet.</p>
+            )}
             {(data?.sales || []).map((s) => (
               <div key={s.id} className="p-3 rounded-xl bg-card border border-borderLine flex flex-wrap justify-between gap-2 text-xs">
                 <div>
@@ -383,7 +488,7 @@ export function HarvestReviewPage() {
 
       {tab === 'loss' && (
         <div className="space-y-5">
-          {plots.length > 0 && (
+          {plots.length > 0 ? (
             <form onSubmit={handleAddLossCase} className="p-4 rounded-2xl bg-card border border-borderLine space-y-3 text-sm">
               <h2 className="font-bold text-base">Document Crop-Loss Event &amp; Prepare Official Checklist</h2>
               <p className="text-xs text-inkMuted">
@@ -404,8 +509,18 @@ export function HarvestReviewPage() {
                   <span>Enrolled in PMFBY?</span>
                 </label>
               </div>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-brand text-white font-bold">Prepare Loss Checklist</button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <input type="file" accept="image/*,application/pdf" onChange={(e) => handleUploadLossPhoto(e.target.files?.[0])} className="text-xs" />
+                  {lossPhotoPath && <StatusBadge variant="favourable" label="Evidence attached ✓" />}
+                </div>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-brand text-white font-bold">Prepare Loss Checklist</button>
+              </div>
             </form>
+          ) : (
+            <div className="p-4 rounded-2xl bg-card border border-borderLine text-sm text-inkMuted">
+              Add at least one farm plot in Onboarding or My Farm Profile before documenting crop-loss evidence.
+            </div>
           )}
 
           {(data?.lossCases || []).map((lc) => {
@@ -447,10 +562,21 @@ export function HarvestReviewPage() {
               <h2 className="font-bold text-base">End-of-Season Plan vs Actual &amp; Next-Season Draft</h2>
               <p className="text-xs text-inkMuted">Missing figures remain unknown; next-season crop continuity always requires your explicit confirmation.</p>
             </div>
-            <button type="button" onClick={() => handleGenerateReview(false)} className="px-4 py-2 rounded-xl bg-brand text-white text-sm font-bold">
+            <button
+              type="button"
+              disabled={plots.length === 0}
+              onClick={() => handleGenerateReview(false)}
+              className="px-4 py-2 rounded-xl bg-brand text-white text-sm font-bold disabled:opacity-50"
+            >
               Refresh Season Report
             </button>
           </div>
+
+          {plots.length === 0 && !parsedSnapshot && (
+            <div className="p-4 rounded-2xl bg-card border border-borderLine text-sm text-inkMuted">
+              Complete onboarding and add at least one plot before generating a season review.
+            </div>
+          )}
 
           {parsedSnapshot && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

@@ -132,7 +132,11 @@ export function createOperationsRouter({ db, env }) {
   router.post(
     '/assistant',
     asyncHandler(async (req, res) => {
-      const reply = await answerFarmerQuestion(db, req.session.userId, req.body || {});
+      const reply = await answerFarmerQuestion(db, req.session.userId, {
+        question: req.body?.question,
+        language: req.body?.language || null,
+        env
+      });
       res.json(reply);
     })
   );

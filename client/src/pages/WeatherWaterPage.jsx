@@ -29,6 +29,7 @@ export function WeatherWaterPage() {
 
   // Resource event form
   const [eventKind, setEventKind] = useState('power_outage');
+  const [waterSourceId, setWaterSourceId] = useState('');
   const [waterAvail, setWaterAvail] = useState('limited');
   const [powerStatus, setPowerStatus] = useState('outage');
   const [eventNotes, setEventNotes] = useState('');
@@ -104,6 +105,7 @@ export function WeatherWaterPage() {
         method: 'POST',
         body: {
           eventKind,
+          waterSourceId: eventKind === 'water_observation' && waterSourceId ? Number(waterSourceId) : null,
           availabilityRating: eventKind === 'water_observation' ? waterAvail : null,
           powerStatus: eventKind === 'power_outage' || eventKind === 'power_schedule_change' ? powerStatus : null,
           notes: eventNotes
@@ -127,7 +129,7 @@ export function WeatherWaterPage() {
   return (
     <div className="space-y-6">
       {/* Live Clock & Honest IMD Provenance */}
-      <section className="p-5 rounded-2xl bg-card border border-borderLine card-border space-y-3">
+      <section className="p-5 rounded-2xl hero-surface border border-borderLine card-border space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold flex items-center gap-2">
@@ -142,7 +144,7 @@ export function WeatherWaterPage() {
           <button
             type="button"
             onClick={loadContext}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-borderLine bg-surface text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl krushi-btn-secondary text-xs font-semibold"
           >
             <RefreshCw className="w-4 h-4" />
             <span>Refresh Status</span>
@@ -151,12 +153,12 @@ export function WeatherWaterPage() {
 
         {ctx?.liveStatus?.liveAvailable ? (
           <div className="p-3 rounded-xl bg-[var(--badge-green-bg)] border border-[var(--accent-green)] text-sm">
-            <StatusBadge variant="favourable" label="Live IMD Data Connected" />
+            <StatusBadge variant="favourable" label={t('weather.liveConnected')} />
             <p className="mt-1 text-xs">{ctx.liveStatus.sourceLabel} — Retrieved {ctx.liveStatus.retrievedAtUtc}</p>
           </div>
         ) : (
           <div className="p-4 rounded-xl bg-[var(--badge-amber-bg)] border border-[var(--accent-amber)] space-y-1.5 text-sm">
-            <StatusBadge variant="attention" label="Live Weather Unavailable — No Fabricated Data" />
+            <StatusBadge variant="attention" label={t('weather.liveUnavailable')} />
             <p className="text-xs text-ink">{ctx?.liveStatus?.reason}</p>
             <p className="text-xs text-inkMuted">
               Any weather fixture below is explicitly marked <strong>Demo weather data — not live</strong> and never overwrites farmer rainfall observations.
@@ -176,7 +178,7 @@ export function WeatherWaterPage() {
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-lg flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-brand" aria-hidden="true" />
-            <span>What This Means For Your Saved Plan ({ctx?.impacts?.length || 0})</span>
+            <span>{t('weather.impactHeading')} ({ctx?.impacts?.length || 0})</span>
           </h2>
           <Link to="/simulator" className="inline-flex items-center gap-1 text-xs font-bold text-brand">
             <span>Open Scenario Lab</span>
@@ -190,17 +192,26 @@ export function WeatherWaterPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {ctx.impacts.map((imp) => (
-              <article key={imp.id} className="p-4 rounded-2xl bg-card border border-borderLine card-border space-y-2 text-xs">
+            {ctx.impacts.map((imp) => {
+              const sevBorder =
+                imp.severity === 'urgent'
+                  ? 'border-l-[var(--accent-red)]'
+                  : imp.severity === 'attention'
+                    ? 'border-l-[var(--accent-amber)]'
+                    : imp.severity === 'favourable'
+                      ? 'border-l-[var(--accent-green)]'
+                      : 'border-l-[var(--accent-blue)]';
+              return (
+              <article key={imp.id} className={`p-4 rounded-2xl bg-card border border-borderLine border-l-4 ${sevBorder} card-border card-interactive space-y-2.5 text-xs`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <StatusBadge variant={imp.severity} label={imp.severity.toUpperCase()} />
-                  <span className="text-inkMuted">{imp.plot_name || 'Farm'} • {imp.affected_crop_name}</span>
+                  <span className="font-semibold text-inkMuted">{imp.plot_name || 'Farm'} • {imp.affected_crop_name}</span>
                 </div>
                 <p className="text-sm font-bold text-ink">What changed: {imp.what_changed}</p>
                 <p className="text-inkMuted"><strong>Why it matters:</strong> {imp.why_it_matters}</p>
-                <div>
+                <div className="p-2.5 rounded-xl bg-surface border border-borderLine">
                   <strong>What can I do now:</strong>
-                  <ul className="list-disc pl-4 text-inkMuted mt-0.5">
+                  <ul className="list-disc pl-4 text-inkMuted mt-1 space-y-0.5">
                     {(typeof imp.recommended_actions_json === 'string'
                       ? JSON.parse(imp.recommended_actions_json)
                       : (imp.recommended_actions_json || [])).map((act, i) => (
@@ -208,12 +219,13 @@ export function WeatherWaterPage() {
                     ))}
                   </ul>
                 </div>
-                <div className="flex flex-wrap justify-between pt-1 border-t border-borderLine/60 text-[11px] text-inkMuted">
+                <div className="flex flex-wrap justify-between gap-2 pt-1.5 border-t border-borderLine/60 text-[11px] text-inkMuted">
                   <span><strong>By when:</strong> {imp.decision_deadline_text}</span>
                   <span><strong>Source:</strong> {imp.reliability_label}</span>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -231,16 +243,16 @@ export function WeatherWaterPage() {
             placeholder="Rainfall (mm)"
             value={rainMm}
             onChange={(e) => setRainMm(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface text-sm"
+            className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface text-sm krushi-input"
           />
           <input
             type="text"
             placeholder="Field notes (optional)"
             value={rainNotes}
             onChange={(e) => setRainNotes(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface text-sm"
+            className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface text-sm krushi-input"
           />
-          <button type="submit" disabled={busy} className="w-full px-4 py-2.5 rounded-xl bg-brand text-white text-sm font-bold">
+          <button type="submit" disabled={busy} className="w-full px-4 py-2.5 rounded-xl krushi-btn-primary text-sm font-bold">
             Save Rainfall Observation
           </button>
         </form>
@@ -260,16 +272,30 @@ export function WeatherWaterPage() {
             <option value="water_observation">Water Source Observation</option>
           </select>
           {eventKind === 'water_observation' ? (
-            <select
-              value={waterAvail}
-              onChange={(e) => setWaterAvail(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface text-sm"
-            >
-              <option value="unknown">Unknown</option>
-              <option value="adequate">Adequate</option>
-              <option value="limited">Limited</option>
-              <option value="dry">Dry</option>
-            </select>
+            <>
+              {ctx?.waterSources?.length > 0 && (
+                <select
+                  value={waterSourceId}
+                  onChange={(e) => setWaterSourceId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface text-sm"
+                >
+                  <option value="">-- Select water source (optional) --</option>
+                  {ctx.waterSources.map((ws) => (
+                    <option key={ws.id} value={ws.id}>{ws.label} ({ws.availability_status})</option>
+                  ))}
+                </select>
+              )}
+              <select
+                value={waterAvail}
+                onChange={(e) => setWaterAvail(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-borderLine bg-surface text-sm"
+              >
+                <option value="unknown">Unknown</option>
+                <option value="adequate">Adequate</option>
+                <option value="limited">Limited</option>
+                <option value="dry">Dry</option>
+              </select>
+            </>
           ) : (
             <select
               value={powerStatus}
@@ -321,6 +347,42 @@ export function WeatherWaterPage() {
           >
             Inject Labelled Demo Fixture
           </button>
+        </div>
+      </section>
+
+      {/* Current Water Sources & Agricultural Power Context */}
+      <section className="p-4 rounded-2xl bg-card border border-borderLine card-border space-y-3">
+        <h2 className="font-bold text-base">{t('weather.waterPowerSummary')}</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="space-y-1.5">
+            <strong className="block">Water Sources</strong>
+            {!ctx?.waterSources?.length ? (
+              <p className="text-inkMuted">No water sources recorded yet.</p>
+            ) : (
+              ctx.waterSources.map((ws) => (
+                <div key={ws.id} className="p-2.5 rounded-xl bg-surface border border-borderLine flex items-center justify-between gap-2">
+                  <span><strong>{ws.label}</strong> ({ws.source_type})</span>
+                  <StatusBadge variant={ws.availability_status === 'unknown' ? 'unknown' : ws.availability_status === 'dry' ? 'urgent' : 'info'} label={ws.availability_status} />
+                </div>
+              ))
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <strong className="block">Agricultural Electricity</strong>
+            {!ctx?.electricityProfiles?.length ? (
+              <p className="text-inkMuted">No agricultural electricity profile recorded yet.</p>
+            ) : (
+              ctx.electricityProfiles.map((ep) => (
+                <div key={ep.id} className="p-2.5 rounded-xl bg-surface border border-borderLine space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="capitalize">{ep.supply_pattern.replace('_', ' ')}</strong>
+                    <StatusBadge variant={ep.verification_status === 'unconfirmed' ? 'attention' : 'info'} label={ep.verification_status} />
+                  </div>
+                  {ep.schedule_notes && <p className="text-inkMuted">{ep.schedule_notes}</p>}
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </section>
 

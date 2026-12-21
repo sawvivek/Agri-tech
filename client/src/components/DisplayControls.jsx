@@ -16,13 +16,13 @@ const LANG_OPTIONS = [
   { code: 'en', label: 'English' }
 ];
 
-export function DisplayControls({ compact = false, onClose = null }) {
+export function DisplayControls({ compact = false, hideLanguageOnDesktop = false, onClose = null }) {
   const { t } = useTranslation();
   const { theme, contrast, language, changeTheme, changeContrast, changeLanguage } = useTheme();
 
   return (
     <div className="space-y-4">
-      <div>
+      <div className={hideLanguageOnDesktop ? 'sm:hidden' : undefined}>
         <div className="flex items-center gap-2 text-sm font-semibold mb-2">
           <Languages className="w-4 h-4 text-brand" aria-hidden="true" />
           <span>{t('app.language')}</span>

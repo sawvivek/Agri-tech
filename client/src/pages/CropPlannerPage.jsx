@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { apiRequest } from '../api/client.js';
 import { StatusBadge } from '../components/StatusBadge.jsx';
+import { CropVisualChip } from '../components/CropVisualChip.jsx';
 
 function formatInr(paise) {
   if (paise === null || paise === undefined) return 'Not enough data';
@@ -170,9 +171,7 @@ export function CropPlannerPage() {
       <section className="p-5 rounded-2xl bg-card border border-borderLine card-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold">{t('nav.planner')}</h1>
-          <p className="text-sm text-inkMuted">
-            Compare verified regional crop rules (ICAR-CRIDA &amp; Maharashtra Agricultural Universities) against illustrative demo rules.
-          </p>
+          <p className="text-sm text-inkMuted">{t('planner.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -181,7 +180,7 @@ export function CropPlannerPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-borderLine bg-surface text-sm font-semibold"
           >
             <BookOpenCheck className="w-4 h-4 text-brand" />
-            <span>Sources &amp; Rules ({catalogue.rules.length})</span>
+            <span>{t('planner.sourcesBtn')} ({catalogue.rules.length})</span>
           </button>
           {plots.length > 0 && (
             <button
@@ -190,7 +189,7 @@ export function CropPlannerPage() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white text-sm font-bold"
             >
               <Plus className="w-4 h-4" />
-              <span>New Draft Plan</span>
+              <span>{t('planner.newDraftBtn')}</span>
             </button>
           )}
         </div>
@@ -219,9 +218,12 @@ export function CropPlannerPage() {
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {catalogue.rules.map((rule) => (
-              <div key={rule.id} className="p-3 rounded-xl bg-surface border border-borderLine space-y-1.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <strong className="text-sm">{cropDisplayName(rule)} ({rule.season})</strong>
+              <div key={rule.id} className="p-3.5 rounded-xl bg-surface border border-borderLine card-interactive space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CropVisualChip name={cropDisplayName(rule)} size="sm" />
+                    <span className="font-semibold text-inkMuted">({rule.season})</span>
+                  </div>
                   <StatusBadge variant={statusBadgeVariant(rule.rule_status)} label={rule.rule_status} />
                 </div>
                 <p className="text-inkMuted">
@@ -245,7 +247,7 @@ export function CropPlannerPage() {
         <section className="p-5 rounded-2xl bg-card border border-borderLine card-border space-y-4">
           <h2 className="font-bold text-base flex items-center gap-2">
             <SearchCheck className="w-5 h-5 text-brand" aria-hidden="true" />
-            <span>Check Your Own Crop Idea (Independent Evaluation)</span>
+            <span>{t('planner.evalTitle')}</span>
           </h2>
           <form onSubmit={handleEvaluateProposal} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
             <div>
@@ -360,7 +362,7 @@ export function CropPlannerPage() {
 
           <div className="space-y-3">
             {allocRows.map((row, idx) => (
-              <div key={row.plotId} className="p-3 rounded-xl bg-surface border border-borderLine grid grid-cols-1 sm:grid-cols-4 gap-2 items-center text-sm">
+              <div key={row.plotId} className="p-3 rounded-xl bg-surface border border-borderLine grid grid-cols-1 sm:grid-cols-5 gap-2 items-center text-sm">
                 <div>
                   <strong>{row.plotName}</strong>
                   <span className="block text-xs text-inkMuted">Max {row.maxAcres} ac</span>
@@ -401,7 +403,19 @@ export function CropPlannerPage() {
                     next[idx].inputCostRs = e.target.value;
                     setAllocRows(next);
                   }}
-                  placeholder="Optional input cost (₹)"
+                  placeholder="Input cost ₹ (optional)"
+                  className="px-2.5 py-2 rounded-lg border border-borderLine bg-card text-xs"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  value={row.labourCostRs}
+                  onChange={(e) => {
+                    const next = [...allocRows];
+                    next[idx].labourCostRs = e.target.value;
+                    setAllocRows(next);
+                  }}
+                  placeholder="Labour cost ₹ (optional)"
                   className="px-2.5 py-2 rounded-lg border border-borderLine bg-card text-xs"
                 />
               </div>
@@ -455,11 +469,13 @@ export function CropPlannerPage() {
 
                 <div className="space-y-2">
                   {ver?.allocations?.map((alloc) => (
-                    <div key={alloc.id} className="p-3 rounded-xl bg-surface border border-borderLine space-y-1 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <strong className="text-sm">
-                          {alloc.plot_name}: {alloc.crop_name_en || alloc.custom_crop_name} ({Number(alloc.allocated_acres)} ac)
-                        </strong>
+                    <div key={alloc.id} className="p-3 rounded-xl bg-surface border border-borderLine space-y-1.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="text-sm">{alloc.plot_name}:</strong>
+                          <CropVisualChip name={alloc.crop_name_en || alloc.custom_crop_name} size="sm" />
+                          <span className="font-semibold text-inkMuted">({Number(alloc.allocated_acres)} ac)</span>
+                        </div>
                         <StatusBadge
                           variant={statusBadgeVariant(alloc.feasibility_status)}
                           label={alloc.feasibility_status.replace('_', ' ')}
@@ -478,7 +494,7 @@ export function CropPlannerPage() {
                   <button
                     type="button"
                     onClick={() => handleApprove(plan.id, ver.id)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-white text-sm font-bold hover:bg-brandStrong"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl krushi-btn-primary text-sm font-bold"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Approve This Plan Version</span>

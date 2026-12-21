@@ -204,6 +204,7 @@ export function computeScenarioAssessment({
   if (!allocations.length) {
     return {
       isSimulated: true,
+      scenarioInputs: safeInputs,
       riskBand: 'Unknown',
       riskDrivers: ['No saved crop allocations found for baseline comparison.'],
       baselineSummary: { totalCostPaise: null, expectedGrossRevenuePaise: null, expectedNetReturnPaise: null },
@@ -556,22 +557,22 @@ export async function runAndPersistScenario(db, userId, payload) {
     [
       userId,
       farm.id,
-      baselinePlan?.current_version_id || null,
+      baselinePlan?.current_version_id ?? null,
       preset.code,
       preset.label,
       payload.simulatedDate || 'Simulated Kharif Week 3',
       randomSeed,
-      computed.simulationsRun,
-      JSON.stringify(computed.scenarioInputs),
-      JSON.stringify(computed.baselineSummary),
-      JSON.stringify(computed.scenarioSummary),
-      JSON.stringify(computed.targetAchievement),
-      JSON.stringify(computed.financialLoss),
-      JSON.stringify(computed.modelConfidence),
-      computed.riskBand,
-      JSON.stringify(computed.affectedDecisions),
-      JSON.stringify(computed.alternatives),
-      computed.modelVersion
+      computed.simulationsRun ?? 0,
+      JSON.stringify(computed.scenarioInputs ?? mergedInputs),
+      JSON.stringify(computed.baselineSummary ?? {}),
+      JSON.stringify(computed.scenarioSummary ?? {}),
+      JSON.stringify(computed.targetAchievement ?? {}),
+      JSON.stringify(computed.financialLoss ?? {}),
+      JSON.stringify(computed.modelConfidence ?? {}),
+      computed.riskBand ?? 'Unknown',
+      JSON.stringify(computed.affectedDecisions ?? []),
+      JSON.stringify(computed.alternatives ?? []),
+      computed.modelVersion ?? '1.0-deterministic'
     ]
   );
 

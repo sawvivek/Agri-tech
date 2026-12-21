@@ -76,6 +76,20 @@ test('Full 14-step end-to-end HTTP + MySQL smoke test (runs when local MySQL is 
     const harvest = await harvestRes.json();
     assert.equal(harvest.lots[0].inventory.availableQty, 9);
 
+    // 3b. Verify in-app demo reset preserves active session instead of logging out
+    const resetRes = await fetch(`${baseUrl}/api/auth/demo/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ target: 'filled', confirm: true })
+    });
+    assert.equal(resetRes.status, 200);
+    const resetJson = await resetRes.json();
+    assert.equal(resetJson.user.demoVariant, 'filled');
+
+    const meAfterReset = await (await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: cookie } })).json();
+    assert.equal(meAfterReset.authenticated, true);
+    assert.equal(meAfterReset.user.demoVariant, 'filled');
+
     // 4. Blank account login via mobile & verify zero plots
     const blankLogin = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',

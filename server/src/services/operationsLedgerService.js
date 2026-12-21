@@ -1,6 +1,6 @@
 import { AppError } from '../utils/errors.js';
 import { rupeesToPaise, sumPaise } from '../utils/money.js';
-import { optionalString, requireNonEmptyString, validateEnum, validateOptionalNumber } from '../utils/validation.js';
+import { optionalString, requireNonEmptyString, validateEnum, validateOptionalNumber, validatePositiveInt } from '../utils/validation.js';
 import { recordAuditEvent } from './auditService.js';
 
 export const ALLOWED_OP_TYPES = new Set([
@@ -115,7 +115,8 @@ export async function createOperationAndOptionalLedger(db, userId, payload) {
   const farmId = farms[0].id;
 
   if (payload.plotId) {
-    const plotCheck = await db.query('SELECT id FROM plots WHERE id = ? AND user_id = ?', [payload.plotId, userId]);
+    const validPlotId = validatePositiveInt(payload.plotId, 'plotId');
+    const plotCheck = await db.query('SELECT id FROM plots WHERE id = ? AND user_id = ?', [validPlotId, userId]);
     if (!plotCheck.length) throw new AppError(403, 'FORBIDDEN', 'Plot does not belong to your farm.');
   }
 
@@ -219,7 +220,8 @@ export async function createLedgerTransaction(db, userId, payload) {
   const farmId = farms[0].id;
 
   if (payload.plotId) {
-    const plotCheck = await db.query('SELECT id FROM plots WHERE id = ? AND user_id = ?', [payload.plotId, userId]);
+    const validPlotId = validatePositiveInt(payload.plotId, 'plotId');
+    const plotCheck = await db.query('SELECT id FROM plots WHERE id = ? AND user_id = ?', [validPlotId, userId]);
     if (!plotCheck.length) throw new AppError(403, 'FORBIDDEN', 'Plot does not belong to your farm.');
   }
 
@@ -294,7 +296,7 @@ export async function updateLedgerTransaction(db, userId, txId, payload) {
 }
 
 export async function createCropHealthObservation(db, userId, payload) {
-  const plotId = Number(payload.plotId);
+  const plotId = validatePositiveInt(payload.plotId, 'plotId');
   const plots = await db.query('SELECT * FROM plots WHERE id = ? AND user_id = ? AND is_archived = 0 LIMIT 1', [plotId, userId]);
   if (!plots.length) throw new AppError(403, 'FORBIDDEN', 'Plot does not belong to your farm.');
   const plot = plots[0];

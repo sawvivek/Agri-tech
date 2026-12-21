@@ -14,10 +14,29 @@ const WORD_NUMBERS = {
   'चार': 4, 'char': 4, 'four': 4,
   'पाच': 5, 'पाँच': 5, 'pach': 5, 'paanch': 5, 'five': 5,
   'सहा': 6, 'छह': 6, 'saha': 6, 'six': 6,
+  'सात': 7, 'saat': 7, 'seven': 7,
+  'आठ': 8, 'aath': 8, 'eight': 8,
+  'शंभर': 100, 'सौ': 100,
+  'दोनशे': 200, 'दो सौ': 200,
+  'तीनशे': 300, 'तीन सौ': 300,
+  'चारशे': 400, 'चार सौ': 400,
   'पाचशे': 500, 'पाँच सौ': 500,
+  'सहाशे': 600, 'सातशे': 700, 'आठशे': 800, 'नऊशे': 900,
   'हजार': 1000, 'एक हजार': 1000,
-  'बाराशे': 1200, 'बारह सौ': 1200, 'दीड हजार': 1500, 'दोन हजार': 2000
+  'बाराशे': 1200, 'बारह सौ': 1200,
+  'पंधराशे': 1500, 'दीड हजार': 1500,
+  'दोन हजार': 2000, 'दो हजार': 2000,
+  'अडीच हजार': 2500, 'पाच हजार': 5000
 };
+
+const DEVANAGARI_DIGITS = {
+  '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+  '५': '5', '६': '6', '७': '7', '८': '8', '९': '9'
+};
+
+export function normalizeDevanagariDigits(text = '') {
+  return String(text).replace(/[०-९]/g, (d) => DEVANAGARI_DIGITS[d] || d);
+}
 
 export async function transcribeAudioWithGroq({ buffer, filename = 'diary.webm', mimeType = 'audio/webm', env, language = null, fetchImpl = fetch }) {
   const apiKey = env?.integrations?.groqApiKey;
@@ -124,7 +143,7 @@ function matchPlotFromText(text, plots = []) {
  * Always produces a confirmation draft; asks focused clarification if plot or amount is ambiguous.
  */
 export function parseVoiceDiaryTranscript(transcript, { plots = [], cropAssignments = [] } = {}) {
-  const clean = (transcript || '').trim();
+  const clean = normalizeDevanagariDigits(transcript || '').trim();
   const lower = clean.toLowerCase();
 
   const matchedPlots = matchPlotFromText(clean, plots);

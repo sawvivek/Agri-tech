@@ -15,6 +15,22 @@ import { useTranslation } from 'react-i18next';
 import { apiRequest } from '../api/client.js';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { OptionalFarmMap } from '../components/OptionalFarmMap.jsx';
+import { CropVisualChip } from '../components/CropVisualChip.jsx';
+
+function arrangementBorderClass(arrangement) {
+  switch (arrangement) {
+    case 'owned':
+      return 'border-l-[var(--accent-green)]';
+    case 'leased':
+      return 'border-l-[var(--accent-amber)]';
+    case 'sharecropped':
+      return 'border-l-[var(--accent-blue)]';
+    case 'family_managed':
+      return 'border-l-brand';
+    default:
+      return 'border-l-borderLine';
+  }
+}
 
 export function FarmProfilePage() {
   const { t } = useTranslation();
@@ -43,6 +59,17 @@ export function FarmProfilePage() {
   // Block form
   const [blockName, setBlockName] = useState('');
   const [blockArea, setBlockArea] = useState('');
+  const [pendingOverAlloc, setPendingOverAlloc] = useState(null); // { type: 'block'|'crop', plotId }
+
+  // Inline water/power add
+  const [showAddWater, setShowAddWater] = useState(false);
+  const [waterType, setWaterType] = useState('borewell');
+  const [waterLabel, setWaterLabel] = useState('');
+  const [waterAvail, setWaterAvail] = useState('unknown');
+  const [showPowerForm, setShowPowerForm] = useState(false);
+  const [powerPattern, setPowerPattern] = useState('intermittent');
+  const [powerHours, setPowerHours] = useState('');
+  const [powerNotes, setPowerNotes] = useState('');
 
   const loadProfile = async () => {
     setLoading(true);
@@ -98,8 +125,8 @@ export function FarmProfilePage() {
     }
   };
 
-  const handleAddCrop = async (e, plotId) => {
-    e.preventDefault();
+  const handleAddCrop = async (e, plotId, confirmOver = false) => {
+    if (e) e.preventDefault();
     setErrorMsg('');
     try {
       const updated = await apiRequest('/api/farm/crop-assignments', {
@@ -112,20 +139,36 @@ export function FarmProfilePage() {
           croppingPattern,
           allocatedAreaValue: Number(cropAcres),
           allocatedAreaUnit: 'acre',
-          status: 'planned'
+          status: 'planned',
+          allowOverAllocationConfirm: confirmOver
         }
       });
       setData(updated);
       setCropFormPlotId(null);
+      setPendingOverAlloc(null);
       setCropName('');
       setCropAcres('');
+    } catch (err) {
+      if (err.code === 'CROP_EXCEEDS_PLOT') {
+        setPendingOverAlloc({ type: 'crop', plotId, message: err.message });
+      } else {
+        setErrorMsg(err.message);
+      }
+    }
+  };
+
+  const handleDeleteCropAssignment = async (assignmentId) => {
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest(`/api/farm/crop-assignments/${assignmentId}`, { method: 'DELETE' });
+      setData(updated);
     } catch (err) {
       setErrorMsg(err.message);
     }
   };
 
-  const handleAddBlock = async (e, plotId) => {
-    e.preventDefault();
+  const handleAddBlock = async (e, plotId, confirmOver = false) => {
+    if (e) e.preventDefault();
     setErrorMsg('');
     try {
       const updated = await apiRequest(`/api/farm/plots/${plotId}/blocks`, {
@@ -133,13 +176,55 @@ export function FarmProfilePage() {
         body: {
           blockName,
           areaValue: Number(blockArea),
-          areaUnit: 'acre'
+          areaUnit: 'acre',
+          allowOverAllocationConfirm: confirmOver
         }
       });
       setData(updated);
       setBlockFormPlotId(null);
+      setPendingOverAlloc(null);
       setBlockName('');
       setBlockArea('');
+    } catch (err) {
+      if (err.code === 'BLOCK_EXCEEDS_PLOT') {
+        setPendingOverAlloc({ type: 'block', plotId, message: err.message });
+      } else {
+        setErrorMsg(err.message);
+      }
+    }
+  };
+
+  const handleAddWater = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest('/api/farm/water-sources', {
+        method: 'POST',
+        body: { sourceType: waterType, label: waterLabel, availabilityStatus: waterAvail, quantityStatus: 'unknown' }
+      });
+      setData(updated);
+      setShowAddWater(false);
+      setWaterLabel('');
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
+  const handleSavePower = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest('/api/farm/electricity-profiles', {
+        method: 'POST',
+        body: {
+          supplyPattern: powerPattern,
+          usualHoursPerDay: powerHours ? Number(powerHours) : null,
+          scheduleNotes: powerNotes || null,
+          verificationStatus: powerPattern === 'unknown' ? 'unconfirmed' : 'farmer_reported'
+        }
+      });
+      setData(updated);
+      setShowPowerForm(false);
     } catch (err) {
       setErrorMsg(err.message);
     }
@@ -155,7 +240,7 @@ export function FarmProfilePage() {
 
   return (
     <div className="space-y-6">
-      <section className="p-5 rounded-2xl bg-card border border-borderLine card-border space-y-3">
+      <section className="p-5 rounded-2xl hero-surface border border-borderLine card-border space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -313,7 +398,10 @@ export function FarmProfilePage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {plots.map((plot) => (
-              <article key={plot.id} className="p-4 rounded-2xl bg-card border border-borderLine card-border space-y-3">
+              <article
+                key={plot.id}
+                className={`p-4 rounded-2xl bg-card border border-borderLine border-l-4 ${arrangementBorderClass(plot.cultivation_arrangement)} card-border card-interactive space-y-3`}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h2 className="font-bold text-lg flex items-center gap-2">
@@ -337,10 +425,29 @@ export function FarmProfilePage() {
                 )}
 
                 {plot.blocks?.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-surface border border-borderLine space-y-1">
-                    <div className="text-xs font-bold flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
-                      <span>Crop Blocks ({plot.blocksTotalAcres} / {Number(plot.normalized_acres)} ac)</span>
+                  <div className="p-2.5 rounded-xl bg-surface border border-borderLine space-y-1.5">
+                    <div className="text-xs font-bold flex items-center justify-between gap-1.5">
+                      <span className="flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+                        <span>Crop Blocks ({plot.blocksTotalAcres} / {Number(plot.normalized_acres)} ac)</span>
+                      </span>
+                      <span className="text-[11px] font-semibold text-inkMuted">
+                        {Number(plot.normalized_acres) > 0
+                          ? `${Math.min(100, Math.round((Number(plot.blocksTotalAcres || 0) / Number(plot.normalized_acres)) * 100))}%`
+                          : '0%'}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-card border border-borderLine/60 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-brand transition-all duration-300"
+                        style={{
+                          width: `${
+                            Number(plot.normalized_acres) > 0
+                              ? Math.min(100, Math.round((Number(plot.blocksTotalAcres || 0) / Number(plot.normalized_acres)) * 100))
+                              : 0
+                          }%`
+                        }}
+                      />
                     </div>
                     {plot.blocks.map((b) => (
                       <div key={b.id} className="text-xs text-inkMuted">
@@ -351,17 +458,29 @@ export function FarmProfilePage() {
                 )}
 
                 {plot.cropAssignments?.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-surface border border-borderLine space-y-1">
+                  <div className="p-2.5 rounded-xl bg-surface border border-borderLine space-y-2">
                     <div className="text-xs font-bold flex items-center gap-1.5">
                       <Sprout className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
                       <span>Crop History / Season Assignments</span>
                     </div>
                     {plot.cropAssignments.map((ca) => (
                       <div key={ca.id} className="text-xs flex items-center justify-between gap-2">
-                        <span>
-                          {ca.season} ({ca.crop_year}): <strong>{ca.crop_name}</strong> — {Number(ca.allocated_acres)} ac ({ca.cropping_pattern})
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-inkMuted">{ca.season} ({ca.crop_year}):</span>
+                          <CropVisualChip name={ca.crop_name} size="sm" />
+                          <span>— {Number(ca.allocated_acres)} ac ({ca.cropping_pattern})</span>
                         </span>
-                        <span className="text-[11px] text-inkMuted">{ca.status}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-inkMuted">{ca.status}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCropAssignment(ca.id)}
+                            className="p-1 rounded hover:bg-muted text-[var(--accent-red)] min-h-0"
+                            aria-label="Remove crop assignment"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -507,6 +626,32 @@ export function FarmProfilePage() {
                     </button>
                   </form>
                 )}
+
+                {pendingOverAlloc && pendingOverAlloc.plotId === plot.id && (
+                  <div className="p-3 rounded-xl bg-[var(--badge-amber-bg)] border border-[var(--accent-amber)] space-y-2 text-xs">
+                    <p className="font-semibold">{pendingOverAlloc.message}</p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          pendingOverAlloc.type === 'block'
+                            ? handleAddBlock(null, plot.id, true)
+                            : handleAddCrop(null, plot.id, true)
+                        }
+                        className="px-3 py-1 rounded bg-[var(--accent-amber)] text-white font-bold min-h-0"
+                      >
+                        Confirm Over-Allocation
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingOverAlloc(null)}
+                        className="px-3 py-1 rounded border border-borderLine bg-card font-semibold min-h-0"
+                      >
+                        {t('app.cancel')}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </article>
             ))}
           </div>
@@ -516,10 +661,40 @@ export function FarmProfilePage() {
       {/* Water & Electricity status */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="p-4 rounded-2xl bg-card border border-borderLine card-border space-y-3">
-          <h2 className="font-bold text-base flex items-center gap-2">
-            <Droplets className="w-5 h-5 text-brand" aria-hidden="true" />
-            <span>Water Sources</span>
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-bold text-base flex items-center gap-2">
+              <Droplets className="w-5 h-5 text-brand" aria-hidden="true" />
+              <span>Water Sources</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowAddWater((p) => !p)}
+              className="px-2.5 py-1 rounded-lg border border-borderLine bg-surface text-xs font-semibold min-h-0"
+            >
+              + {t('farm.addWater')}
+            </button>
+          </div>
+          {showAddWater && (
+            <form onSubmit={handleAddWater} className="p-3 rounded-xl bg-surface border border-borderLine space-y-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select value={waterType} onChange={(e) => setWaterType(e.target.value)} className="px-2 py-1.5 rounded border border-borderLine bg-card min-h-0">
+                  <option value="borewell">Borewell</option>
+                  <option value="open_well">Open Well</option>
+                  <option value="farm_pond">Farm Pond</option>
+                  <option value="canal">Canal</option>
+                  <option value="rain">Rainfed</option>
+                </select>
+                <input type="text" required placeholder="Label" value={waterLabel} onChange={(e) => setWaterLabel(e.target.value)} className="px-2 py-1.5 rounded border border-borderLine bg-card min-h-0" />
+                <select value={waterAvail} onChange={(e) => setWaterAvail(e.target.value)} className="px-2 py-1.5 rounded border border-borderLine bg-card min-h-0">
+                  <option value="unknown">Unknown</option>
+                  <option value="adequate">Adequate</option>
+                  <option value="limited">Limited</option>
+                  <option value="dry">Dry</option>
+                </select>
+              </div>
+              <button type="submit" className="px-3 py-1 rounded bg-brand text-white font-bold min-h-0">Save</button>
+            </form>
+          )}
           {!data?.waterSources?.length ? (
             <p className="text-sm text-inkMuted">No water sources recorded yet.</p>
           ) : (
@@ -538,10 +713,36 @@ export function FarmProfilePage() {
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-borderLine card-border space-y-3">
-          <h2 className="font-bold text-base flex items-center gap-2">
-            <Zap className="w-5 h-5 text-brand" aria-hidden="true" />
-            <span>Agricultural Electricity</span>
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-bold text-base flex items-center gap-2">
+              <Zap className="w-5 h-5 text-brand" aria-hidden="true" />
+              <span>Agricultural Electricity</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowPowerForm((p) => !p)}
+              className="px-2.5 py-1 rounded-lg border border-borderLine bg-surface text-xs font-semibold min-h-0"
+            >
+              Update Power
+            </button>
+          </div>
+          {showPowerForm && (
+            <form onSubmit={handleSavePower} className="p-3 rounded-xl bg-surface border border-borderLine space-y-2 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <select value={powerPattern} onChange={(e) => setPowerPattern(e.target.value)} className="px-2 py-1.5 rounded border border-borderLine bg-card min-h-0">
+                  <option value="unknown">Unknown</option>
+                  <option value="intermittent">Intermittent</option>
+                  <option value="day_shift">Day Shift</option>
+                  <option value="night_shift">Night Shift</option>
+                  <option value="rotational">Rotational</option>
+                  <option value="varies">Varies</option>
+                </select>
+                <input type="number" step="0.5" placeholder="Hours/day (optional)" value={powerHours} onChange={(e) => setPowerHours(e.target.value)} className="px-2 py-1.5 rounded border border-borderLine bg-card min-h-0" />
+              </div>
+              <input type="text" placeholder="Schedule notes" value={powerNotes} onChange={(e) => setPowerNotes(e.target.value)} className="w-full px-2 py-1.5 rounded border border-borderLine bg-card min-h-0" />
+              <button type="submit" className="px-3 py-1 rounded bg-brand text-white font-bold min-h-0">{t('farm.savePower')}</button>
+            </form>
+          )}
           {!data?.electricityProfiles?.length ? (
             <p className="text-sm text-inkMuted">No electricity schedule recorded yet.</p>
           ) : (

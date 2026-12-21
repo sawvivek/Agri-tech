@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/index.js",
+    "dev": "node --watch --watch-path=src --watch-path=../shared src/index.js",
     "start": "node src/index.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
     "reset:demo": "node src/db/resetDemo.js",
     "test": "node --test tests/unit/*.test.js",
-    "test:db": "node --test tests/db/*.test.js"
+    "test:db": "node --test --test-concurrency=1 tests/db/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -1,6 +1,6 @@
 import { AppError } from '../utils/errors.js';
 import { rupeesToPaise, sumPaise } from '../utils/money.js';
-import { optionalString, requireNonEmptyString, validateEnum, validateOptionalNumber } from '../utils/validation.js';
+import { optionalString, requireNonEmptyString, validateEnum, validateOptionalNumber, validatePositiveInt } from '../utils/validation.js';
 import { createMarketDataProvider } from './marketProvider.js';
 import { recordAuditEvent } from './auditService.js';
 
@@ -129,7 +129,7 @@ export async function getHarvestMarketReviewData(db, userId, env) {
 }
 
 export async function createHarvestLot(db, userId, env, payload) {
-  const plotId = Number(payload.plotId);
+  const plotId = validatePositiveInt(payload.plotId, 'plotId');
   const plots = await db.query('SELECT * FROM plots WHERE id = ? AND user_id = ? AND is_archived = 0 LIMIT 1', [plotId, userId]);
   if (!plots.length) throw new AppError(403, 'FORBIDDEN', 'Plot does not belong to your farm.');
   const plot = plots[0];
@@ -194,8 +194,65 @@ export async function createHarvestLot(db, userId, env, payload) {
   return getHarvestMarketReviewData(db, userId, env);
 }
 
+export async function recordStorageMovement(db, userId, env, payload) {
+  const lotId = validatePositiveInt(payload.harvestLotId, 'harvestLotId');
+  const lots = await db.query('SELECT * FROM harvest_lots WHERE id = ? AND user_id = ? LIMIT 1', [lotId, userId]);
+  if (!lots.length) throw new AppError(404, 'NOT_FOUND', 'Harvest lot not found.');
+  const lot = lots[0];
+
+  const movementType = validateEnum(
+    payload.movementType,
+    new Set(['in', 'out', 'loss', 'retention']),
+    'movementType'
+  );
+  const qty = validateOptionalNumber(payload.quantity, 'quantity', { min: 0.001, max: 100000 });
+  if (qty === null) throw new AppError(400, 'VALIDATION_ERROR', 'Movement quantity must be positive.');
+
+  if (movementType === 'loss' || movementType === 'out') {
+    const movements = await db.query('SELECT * FROM storage_movements WHERE harvest_lot_id = ?', [lotId]);
+    const existingSales = await db.query('SELECT * FROM sale_records WHERE harvest_lot_id = ?', [lotId]);
+    const inv = computeLotInventory(lot, movements, existingSales);
+    if (qty > inv.availableQty + 0.0001) {
+      throw new AppError(
+        409,
+        'EXCEEDS_AVAILABLE_STOCK',
+        `Cannot record ${qty} ${lot.unit} ${movementType}; only ${inv.availableQty} ${lot.unit} remaining.`
+      );
+    }
+  }
+
+  const storageCostPaise = payload.storageCostRupees ? rupeesToPaise(payload.storageCostRupees) : 0;
+  await db.query(
+    `INSERT INTO storage_movements
+      (user_id, harvest_lot_id, movement_type, quantity, unit, storage_cost_paise, movement_date, notes, data_origin)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'farmer_reported')`,
+    [
+      userId,
+      lotId,
+      movementType,
+      qty,
+      lot.unit,
+      storageCostPaise,
+      payload.movementDate || new Date().toISOString().slice(0, 10),
+      optionalString(payload.notes, 400)
+    ]
+  );
+
+  await recordAuditEvent(db, {
+    userId,
+    actorUserId: userId,
+    entityType: 'storage_movement',
+    entityId: lotId,
+    action: `storage_${movementType}`,
+    summary: `Recorded ${movementType} of ${qty} ${lot.unit} on ${lot.crop_name}`,
+    dataOrigin: 'farmer_reported'
+  });
+
+  return getHarvestMarketReviewData(db, userId, env);
+}
+
 export async function recordPartialSale(db, userId, env, payload) {
-  const lotId = Number(payload.harvestLotId);
+  const lotId = validatePositiveInt(payload.harvestLotId, 'harvestLotId');
   const lots = await db.query('SELECT * FROM harvest_lots WHERE id = ? AND user_id = ? LIMIT 1', [lotId, userId]);
   if (!lots.length) throw new AppError(404, 'NOT_FOUND', 'Harvest lot not found.');
   const lot = lots[0];
@@ -322,7 +379,7 @@ export async function recordPartialSale(db, userId, env, payload) {
 }
 
 export async function createCropLossCase(db, userId, env, payload) {
-  const plotId = Number(payload.plotId);
+  const plotId = validatePositiveInt(payload.plotId, 'plotId');
   const plots = await db.query('SELECT * FROM plots WHERE id = ? AND user_id = ? AND is_archived = 0 LIMIT 1', [plotId, userId]);
   if (!plots.length) throw new AppError(403, 'FORBIDDEN', 'Plot does not belong to your farm.');
   const plot = plots[0];

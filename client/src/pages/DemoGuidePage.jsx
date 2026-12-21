@@ -110,12 +110,22 @@ export function DemoGuidePage() {
   const { t } = useTranslation();
   const { user, meta, resetDemo } = useAuth();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleReset = async () => {
-    await resetDemo('filled');
-    setConfirmReset(false);
-    setStatusMsg('Filled demo account reset to exact baseline seed state.');
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      await resetDemo('filled');
+      setConfirmReset(false);
+      setStatusMsg('Filled demo account reset to exact baseline seed state.');
+    } catch (err) {
+      setErrorMsg(err.message || 'Demo reset failed.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -148,6 +158,12 @@ export function DemoGuidePage() {
         )}
       </section>
 
+      {errorMsg && (
+        <div role="alert" className="p-3 rounded-xl border border-[var(--accent-red)] bg-[var(--badge-red-bg)] text-sm">
+          {errorMsg}
+        </div>
+      )}
+
       {statusMsg && (
         <div role="status" className="p-3 rounded-xl border border-[var(--accent-green)] bg-[var(--badge-green-bg)] text-sm font-semibold">
           {statusMsg}
@@ -158,10 +174,10 @@ export function DemoGuidePage() {
         <div className="p-4 rounded-xl bg-card border border-[var(--accent-amber)] space-y-2 text-sm">
           <p className="font-semibold">Confirm resetting the filled demo account back to clean seed state?</p>
           <div className="flex gap-2">
-            <button type="button" onClick={handleReset} className="px-4 py-1.5 rounded-lg bg-[var(--accent-amber)] text-white font-bold min-h-0">
-              Confirm Reset
+            <button type="button" disabled={busy} onClick={handleReset} className="px-4 py-1.5 rounded-lg bg-[var(--accent-amber)] text-white font-bold min-h-0 disabled:opacity-50">
+              {busy ? 'Resetting...' : 'Confirm Reset'}
             </button>
-            <button type="button" onClick={() => setConfirmReset(false)} className="px-4 py-1.5 rounded-lg border border-borderLine min-h-0">
+            <button type="button" disabled={busy} onClick={() => setConfirmReset(false)} className="px-4 py-1.5 rounded-lg border border-borderLine min-h-0">
               Cancel
             </button>
           </div>
