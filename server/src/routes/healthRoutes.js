@@ -25,10 +25,12 @@ export function createHealthRouter({ db, env }) {
         }).format(new Date()),
         database: dbHealth,
         optionalIntegrations: {
-          groqSpeechConfigured: Boolean(env.integrations.groqApiKey),
-          imdWeatherConfigured: Boolean(env.integrations.imdBaseUrl && env.integrations.imdApiKey),
+          groqConfigured: Boolean(env.integrations.groqApiKey),
+          groqVoiceConfigured: Boolean(env.integrations.groqApiKey),
+          groqTextConfigured: Boolean(env.integrations.groqApiKey),
+          imdWeatherConfigured: Boolean(env.integrations.imdApiKey && env.integrations.imdBaseUrl),
           agmarknetConfigured: Boolean(env.integrations.agmarknetUrl && env.integrations.agmarknetApiKey),
-          openaiConfigured: Boolean(env.integrations.openaiApiKey)
+          agmarknetResourceConfigured: Boolean(env.integrations.agmarknetResourceId)
         }
       });
     })

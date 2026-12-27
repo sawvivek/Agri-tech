@@ -29,6 +29,7 @@ export async function resetDemoData(db, { target = 'all', confirmed = false, dem
 
     if (existing.length) {
       const existingId = existing[0].id;
+      await db.query('DELETE FROM simulation_sessions WHERE user_id = ?', [existingId]);
       await db.query('DELETE FROM farms WHERE user_id = ?', [existingId]);
       await db.query('DELETE FROM weather_records WHERE user_id = ?', [existingId]);
       await db.query('DELETE FROM ml_training_runs WHERE user_id = ?', [existingId]);

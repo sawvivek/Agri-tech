@@ -99,10 +99,38 @@ const GUIDED_STEPS = [
   },
   {
     step: 14,
+    route: '/fives',
+    navLabel: 'F.I.V.E.S. -> Setup',
+    action: 'Open F.I.V.E.S. from Home or Navbar, choose Seeded Demonstration (Ganesh Patil), and review location, season dates, plots (4.0, 3.5, 2.5 ac), water/power, weather provenance, and baseline plan.',
+    expected: 'Prefills directly from MySQL farm memory without creating a second database.'
+  },
+  {
+    step: 15,
+    route: '/fives',
+    navLabel: 'F.I.V.E.S. -> RUN SIMULATION',
+    action: 'Press RUN SIMULATION (or Judge Walkthrough) and inspect the 2D schematic virtual field, crop stages, timeline scrubber, Play/Pause, +1d/+1wk, and 1x/3x/7x speeds.',
+    expected: 'Fits strictly in one screen (no page-level scroll); colour + icon + text labels everywhere.'
+  },
+  {
+    step: 16,
+    route: '/fives',
+    navLabel: 'F.I.V.E.S. -> Change Conditions',
+    action: 'Pause mid-run (e.g. Day 35) and open Change Conditions to add weather/water/power shocks, split a plot into two blocks, or test a crop change, then resume.',
+    expected: 'Creates forward-only branch v2 from current virtual date while keeping prior snapshots intact; unvalidated crops show UNVALIDATED EXPERIMENT.'
+  },
+  {
+    step: 17,
+    route: '/fives',
+    navLabel: 'F.I.V.E.S. -> Compare & Reset',
+    action: 'Compare Baseline v1 vs Branch v2 results and Event Log, then click Reset (restarting from baseline).',
+    expected: 'Live weather observations, original approved plan, and diary/ledger remain untouched.'
+  },
+  {
+    step: 18,
     route: '/',
     navLabel: 'Blank Account Verification',
-    action: 'Log out and enter Blank Farmer (farmer.blank@demo.test / 0000000002 / Demo-Blank@2027!).',
-    expected: 'Starts genuinely empty (0 plots, 0 plans, 0 transactions) and opens step-by-step onboarding.'
+    action: 'Log out and click Start with blank profile (farmer.blank@demo.test / 0000000002 / Demo-Blank@2027!). Also verify Temporary Simulation-Only Farm in F.I.V.E.S.',
+    expected: 'Blank account starts genuinely empty (0 plots/plans/transactions); temporary test farm never contaminates saved blank profile.'
   }
 ];
 

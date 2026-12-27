@@ -127,7 +127,7 @@ export function DiaryLedgerPage() {
       return;
     }
 
-    const groqConfigured = Boolean(health?.optionalIntegrations?.groqSpeechConfigured);
+    const groqConfigured = Boolean(health?.optionalIntegrations?.groqVoiceConfigured);
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     // If Groq key is absent and browser Web Speech API is supported, use browser speech recognition cleanly
@@ -190,7 +190,7 @@ export function DiaryLedgerPage() {
             setParsedDraft(sttRes.parsed);
             setDraftPlotId(sttRes.parsed?.resolvedPlotId ? String(sttRes.parsed.resolvedPlotId) : '');
           } else {
-            setVoiceProviderNote(sttRes.reason || 'Groq speech-to-text is not configured; enter or dictate text below.');
+            setVoiceProviderNote(sttRes.reason || 'Groq speech-to-text is unavailable; enter or dictate text below.');
           }
         } catch (err) {
           setErrorMsg(err.message);
@@ -365,11 +365,57 @@ export function DiaryLedgerPage() {
     }
   };
 
-  const speakText = (text) => {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    window.speechSynthesis.speak(utter);
+  const [speaking, setSpeaking] = useState(false);
+  const ttsAudioRef = useRef(null);
+
+  const stopSpeech = () => {
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current = null;
+    }
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeaking(false);
+  };
+
+  const speakText = async (text) => {
+    if (speaking) {
+      stopSpeech();
+      return;
+    }
+    setSpeaking(true);
+    try {
+      const res = await fetch('/api/operations/voice/speak', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('audio/')) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        ttsAudioRef.current = audio;
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          setSpeaking(false);
+        };
+        await audio.play();
+        return;
+      }
+    } catch (_err) {
+      // Fallback to browser synthesis
+    }
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.onend = () => setSpeaking(false);
+      window.speechSynthesis.speak(utter);
+    } else {
+      setSpeaking(false);
+    }
   };
 
   if (loading) return <div className="p-6 text-center text-inkMuted">{t('app.loading')}</div>;
@@ -381,8 +427,8 @@ export function DiaryLedgerPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-extrabold">{t('nav.diary')}</h1>
         <StatusBadge
-          variant={health?.optionalIntegrations?.groqSpeechConfigured ? 'favourable' : 'info'}
-          label={health?.optionalIntegrations?.groqSpeechConfigured ? 'Groq Whisper STT Active' : 'Manual / Browser Speech Mode (No Groq Key)'}
+          variant={health?.optionalIntegrations?.groqVoiceConfigured ? 'favourable' : 'info'}
+          label={health?.optionalIntegrations?.groqVoiceConfigured ? 'Groq Voice & Assistant Active' : 'Manual / Browser Speech Mode (Groq Key Optional)'}
         />
       </div>
 
@@ -820,8 +866,8 @@ export function DiaryLedgerPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <strong>Answer (Scoped strictly to your farm)</strong>
                   <StatusBadge
-                    variant={assistantReply.assistantMode === 'deterministic_plus_openai_grounded' ? 'favourable' : 'info'}
-                    label={assistantReply.assistantMode === 'deterministic_plus_openai_grounded' ? 'Farm Records + OpenAI Grounded' : 'Deterministic Farm Records'}
+                    variant={assistantReply.assistantMode === 'deterministic_plus_groq_grounded' ? 'favourable' : 'info'}
+                    label={assistantReply.assistantMode === 'deterministic_plus_groq_grounded' ? 'Farm Records + Groq Grounded' : 'Deterministic Farm Records'}
                   />
                 </div>
                 <button
@@ -830,7 +876,7 @@ export function DiaryLedgerPage() {
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-borderLine bg-card text-xs font-semibold min-h-0"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
-                  <span>Read Aloud</span>
+                  <span>{speaking ? 'Stop' : 'Read Aloud'}</span>
                 </button>
               </div>
               <p>{assistantReply.answer}</p>

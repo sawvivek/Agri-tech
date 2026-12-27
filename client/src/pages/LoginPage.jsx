@@ -4,8 +4,7 @@ import {
   Mail,
   Smartphone,
   UserPlus,
-  ChevronDown,
-  ChevronUp,
+  Info,
   PlayCircle,
   Sparkles,
   ShieldCheck,
@@ -90,16 +89,12 @@ export function LoginPage() {
   };
 
   return (
-    <AmbientBackgroundVideo
-      label="From Seed to Harvest — Farmer Story Background"
-      className="max-w-6xl mx-auto"
-    >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <AmbientBackgroundVideo>
+      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left hero column */}
       <section className="lg:col-span-6 space-y-4">
-        <div className="p-6 rounded-2xl bg-card/90 backdrop-blur-md border border-borderLine card-border space-y-4">
+        <div className="p-6 rounded-2xl bg-card/95 backdrop-blur-md border border-borderLine card-border space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            {meta?.demoMode && <StatusBadge variant="attention" label={t('app.demoBadge')} />}
             <StatusBadge variant="favourable" label={t('app.farmerEmpowerment')} />
           </div>
 
@@ -115,21 +110,21 @@ export function LoginPage() {
           <FarmIllustration />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="p-3 rounded-xl bg-card/90 border border-borderLine space-y-1.5">
+            <div className="p-3 rounded-xl bg-surface/95 border border-borderLine space-y-1.5">
               <span className="inline-flex p-1.5 rounded-lg bg-[var(--badge-green-bg)] text-brand">
                 <CalendarRange className="w-4 h-4" aria-hidden="true" />
               </span>
               <div className="font-bold text-ink">Source-Verified Crops</div>
               <div className="text-inkMuted">ICAR-CRIDA &amp; Maharashtra agri rules</div>
             </div>
-            <div className="p-3 rounded-xl bg-card/90 border border-borderLine space-y-1.5">
+            <div className="p-3 rounded-xl bg-surface/95 border border-borderLine space-y-1.5">
               <span className="inline-flex p-1.5 rounded-lg bg-[var(--badge-amber-bg)] text-[var(--accent-amber)]">
                 <FlaskConical className="w-4 h-4" aria-hidden="true" />
               </span>
               <div className="font-bold text-ink">What-If Risk Tests</div>
               <div className="text-inkMuted">Safe monsoon, water &amp; price checks</div>
             </div>
-            <div className="p-3 rounded-xl bg-card/90 border border-borderLine space-y-1.5">
+            <div className="p-3 rounded-xl bg-surface/95 border border-borderLine space-y-1.5">
               <span className="inline-flex p-1.5 rounded-lg bg-[var(--badge-blue-bg)] text-[var(--accent-blue)]">
                 <Mic className="w-4 h-4" aria-hidden="true" />
               </span>
@@ -145,111 +140,17 @@ export function LoginPage() {
         </div>
       </section>
 
-      {/* Right auth & demo credentials column */}
+      {/* Right auth & secondary demo helper column */}
       <section className="lg:col-span-6 space-y-4">
-        {meta?.demoMode && (
-          <div className="p-5 rounded-2xl bg-card/92 backdrop-blur-md border-2 border-brand card-border space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-bold text-base flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-[var(--badge-green-bg)] text-brand">
-                  <Sparkles className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <span>{t('auth.demoShortcutsTitle')}</span>
-              </h2>
-            </div>
-            <p className="text-xs text-inkMuted">{t('app.demoModeHint')}</p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={submitting || !dbReady}
-                onClick={() => handleQuickDemoLogin('filled', 'email')}
-                className="krushi-btn-primary w-full py-3 disabled:opacity-50"
-              >
-                <PlayCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t('auth.enterFilledSample')}</span>
-              </button>
-              <button
-                type="button"
-                disabled={submitting || !dbReady}
-                onClick={() => handleQuickDemoLogin('blank', 'mobile')}
-                className="krushi-btn-secondary w-full py-3 disabled:opacity-50"
-              >
-                <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t('auth.startBlankProfile')}</span>
-              </button>
-            </div>
-
-            <div className="border-t border-borderLine pt-2">
-              <button
-                type="button"
-                onClick={() => setShowCreds((prev) => !prev)}
-                aria-expanded={showCreds}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-muted text-sm font-semibold text-ink"
-              >
-                <span>{t('auth.credentialsToggle')}</span>
-                {showCreds ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </button>
-
-              {showCreds && (
-                <div className="mt-2 space-y-2.5 text-xs">
-                  <p className="text-inkMuted">{t('auth.copyNotice')}</p>
-                  {demoCreds.map((cred) => (
-                    <div
-                      key={cred.variant}
-                      className="p-3 rounded-xl bg-surface border border-borderLine space-y-1.5"
-                    >
-                      <p className="font-bold text-ink">
-                        {cred.variant === 'filled' ? t('auth.filledAccountTitle') : t('auth.blankAccountTitle')}
-                      </p>
-                      <div className="font-mono break-all text-ink bg-card/70 p-2 rounded-lg border border-borderLine/60">
-                        <div>Email: {cred.email}</div>
-                        <div>Mobile ID: {cred.mobile}</div>
-                        <div>Password: {cred.password}</div>
-                      </div>
-                      <div className="flex flex-wrap gap-2 pt-0.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTab('email');
-                            setIdentifier(cred.email);
-                            setPassword(cred.password);
-                          }}
-                          className="px-2.5 py-1 rounded-lg border border-borderLine bg-card text-xs font-semibold hover:bg-muted min-h-0"
-                        >
-                          Fill Email Form
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTab('mobile');
-                            setIdentifier(cred.mobile);
-                            setPassword(cred.password);
-                          }}
-                          className="px-2.5 py-1 rounded-lg border border-borderLine bg-card text-xs font-semibold hover:bg-muted min-h-0"
-                        >
-                          Fill Mobile Form
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="p-5 sm:p-6 rounded-2xl bg-card/92 backdrop-blur-md border border-borderLine card-border space-y-4">
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surface border border-borderLine">
+        <div className="p-5 sm:p-6 rounded-2xl bg-card/95 backdrop-blur-md border-2 border-brand/35 card-border space-y-4">
+          <div className="grid grid-cols-3 krushi-tab-group w-full">
             <button
               type="button"
               onClick={() => {
                 setTab('email');
                 setErrorMsg('');
               }}
-              className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
-                tab === 'email' ? 'bg-brand text-white shadow-sm' : 'text-ink hover:bg-muted'
-              }`}
+              className={`krushi-tab w-full ${tab === 'email' ? 'krushi-tab-active' : ''}`}
             >
               <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t('auth.emailTab')}</span>
@@ -260,9 +161,7 @@ export function LoginPage() {
                 setTab('mobile');
                 setErrorMsg('');
               }}
-              className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
-                tab === 'mobile' ? 'bg-brand text-white shadow-sm' : 'text-ink hover:bg-muted'
-              }`}
+              className={`krushi-tab w-full ${tab === 'mobile' ? 'krushi-tab-active' : ''}`}
             >
               <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t('auth.mobileTab')}</span>
@@ -273,9 +172,7 @@ export function LoginPage() {
                 setTab('register');
                 setErrorMsg('');
               }}
-              className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
-                tab === 'register' ? 'bg-brand text-white shadow-sm' : 'text-ink hover:bg-muted'
-              }`}
+              className={`krushi-tab w-full ${tab === 'register' ? 'krushi-tab-active' : ''}`}
             >
               <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t('auth.registerTab')}</span>
@@ -391,6 +288,94 @@ export function LoginPage() {
             </button>
           </form>
         </div>
+
+        {meta?.demoMode && (
+          <div className="p-4 rounded-2xl bg-card/95 backdrop-blur-md border border-borderLine card-border space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-sm flex items-center gap-2 text-ink">
+                <Sparkles className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>{t('auth.demoShortcutsTitle')}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowCreds((prev) => !prev)}
+                aria-expanded={showCreds}
+                aria-controls="demo-credentials-panel"
+                className="krushi-btn-secondary"
+              >
+                <Info className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>{t('auth.credentialsToggle')}</span>
+              </button>
+            </div>
+            <p className="text-xs text-inkMuted">{t('app.demoModeHint')}</p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={submitting || !dbReady}
+                onClick={() => handleQuickDemoLogin('filled', 'email')}
+                className="krushi-btn-secondary w-full disabled:opacity-50"
+              >
+                <PlayCircle className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>{t('auth.enterFilledSample')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={submitting || !dbReady}
+                onClick={() => handleQuickDemoLogin('blank', 'mobile')}
+                className="krushi-btn-secondary w-full disabled:opacity-50"
+              >
+                <UserPlus className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>{t('auth.startBlankProfile')}</span>
+              </button>
+            </div>
+
+            {showCreds && (
+              <div id="demo-credentials-panel" className="pt-2 border-t border-borderLine space-y-2.5 text-xs">
+                <p className="text-inkMuted">{t('auth.copyNotice')}</p>
+                {demoCreds.map((cred) => (
+                  <div
+                    key={cred.variant}
+                    className="p-3 rounded-xl bg-surface border border-borderLine space-y-1.5"
+                  >
+                    <p className="font-bold text-ink">
+                      {cred.variant === 'filled' ? t('auth.filledAccountTitle') : t('auth.blankAccountTitle')}
+                    </p>
+                    <div className="font-mono break-all text-ink bg-card p-2 rounded-lg border border-borderLine/60">
+                      <div>Email: {cred.email}</div>
+                      <div>Mobile ID: {cred.mobile}</div>
+                      <div>Password: {cred.password}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTab('email');
+                          setIdentifier(cred.email);
+                          setPassword(cred.password);
+                        }}
+                        className="krushi-btn-secondary krushi-btn-sm"
+                      >
+                        Fill Email Form
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTab('mobile');
+                          setIdentifier(cred.mobile);
+                          setPassword(cred.password);
+                        }}
+                        className="krushi-btn-secondary krushi-btn-sm"
+                      >
+                        Fill Mobile Form
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
       </div>
     </AmbientBackgroundVideo>

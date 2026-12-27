@@ -16,6 +16,7 @@ import { apiRequest } from '../api/client.js';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { OptionalFarmMap } from '../components/OptionalFarmMap.jsx';
 import { CropVisualChip } from '../components/CropVisualChip.jsx';
+import { LocationSelectorFields } from '../components/LocationSelectorFields.jsx';
 
 function arrangementBorderClass(arrangement) {
   switch (arrangement) {
@@ -42,6 +43,8 @@ export function FarmProfilePage() {
   const [confirmArchiveId, setConfirmArchiveId] = useState(null);
   const [cropFormPlotId, setCropFormPlotId] = useState(null);
   const [blockFormPlotId, setBlockFormPlotId] = useState(null);
+  const [showLocEditor, setShowLocEditor] = useState(false);
+  const [locForm, setLocForm] = useState({ state: 'Maharashtra', district: '', taluka: '', village: '', pinCode: '', latitude: null, longitude: null, locationConfirmed: false });
 
   // Plot form
   const [plotName, setPlotName] = useState('');
@@ -76,10 +79,37 @@ export function FarmProfilePage() {
     try {
       const res = await apiRequest('/api/farm/profile');
       setData(res);
+      const p = res?.profile || {};
+      const f = res?.farms?.[0] || {};
+      setLocForm({
+        state: p.state || f.state || 'Maharashtra',
+        district: p.district || f.district || '',
+        taluka: p.taluka || f.taluka || '',
+        village: p.village || f.village || '',
+        pinCode: p.pinCode || f.pin_code || '',
+        latitude: f.latitude ?? null,
+        longitude: f.longitude ?? null,
+        locationConfirmed: Boolean(f.location_confirmed)
+      });
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveFarmLocation = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      await apiRequest('/api/weather/location', {
+        method: 'PUT',
+        body: locForm
+      });
+      setShowLocEditor(false);
+      await loadProfile();
+    } catch (err) {
+      setErrorMsg(err.message);
     }
   };
 
@@ -256,6 +286,14 @@ export function FarmProfilePage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLocEditor((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-borderLine bg-surface text-sm font-semibold hover:bg-muted"
+            >
+              <MapPin className="w-4 h-4 text-brand" />
+              <span>{showLocEditor ? 'Hide Location Editor' : 'Change Location'}</span>
+            </button>
             <Link
               to="/onboarding"
               className="px-4 py-2 rounded-xl border border-borderLine bg-surface text-sm font-semibold hover:bg-muted"
@@ -314,10 +352,33 @@ export function FarmProfilePage() {
         )}
       </section>
 
-      {errorMsg && (
+        {errorMsg && (
         <div role="alert" className="p-3 rounded-xl border border-[var(--accent-red)] bg-[var(--badge-red-bg)] text-sm">
           {errorMsg}
         </div>
+      )}
+
+      {showLocEditor && (
+        <form onSubmit={handleSaveFarmLocation} className="p-5 rounded-2xl bg-card border-2 border-brand space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-bold text-base">Update Farm State, Place &amp; Coordinates</h2>
+            <button type="button" onClick={() => setShowLocEditor(false)} className="text-xs text-inkMuted underline min-h-0">Close</button>
+          </div>
+          <LocationSelectorFields
+            idPrefix="prof"
+            value={locForm}
+            onChange={setLocForm}
+            showConfirmCheckbox
+          />
+          <div className="flex gap-2">
+            <button type="submit" className="px-4 py-2 rounded-xl bg-brand text-white text-sm font-bold">
+              Save Farm Location
+            </button>
+            <button type="button" onClick={() => setShowLocEditor(false)} className="px-4 py-2 rounded-xl border border-borderLine text-sm">
+              {t('actions.cancel')}
+            </button>
+          </div>
+        </form>
       )}
 
       {showAddPlot && (

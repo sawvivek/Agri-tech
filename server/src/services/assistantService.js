@@ -3,9 +3,9 @@ import { formatInrFromPaise, sumPaise } from '../utils/money.js';
 /**
  * Contextual farmer assistant:
  * 1. Always executes deterministic, strictly user-scoped MySQL queries first.
- * 2. When OPENAI_API_KEY is configured, optionally formats/explains ONLY those grounded facts
+ * 2. When GROQ_API_KEY is configured, optionally formats/explains ONLY those grounded facts
  *    in the farmer's chosen language without inventing agronomy, dosages, prices, or eligibility.
- * 3. Falls back cleanly to deterministic response if no key is configured or OpenAI errors.
+ * 3. Falls back cleanly to deterministic response if no key is configured or Groq errors.
  */
 export async function answerFarmerQuestion(db, userId, { question, language = null, env = null, fetchImpl = fetch }) {
   const q = (question || '').trim();
@@ -98,8 +98,10 @@ export async function answerFarmerQuestion(db, userId, { question, language = nu
   let finalAnswer = deterministicAnswer;
   let assistantMode = 'deterministic_only';
 
-  const openaiKey = env?.integrations?.openaiApiKey;
-  if (openaiKey && q) {
+  let assistantNote = null;
+  const groqKey = env?.integrations?.groqApiKey;
+  const model = env?.integrations?.groqTextModel || 'llama-3.3-70b-versatile';
+  if (groqKey && q) {
     try {
       const langName = targetLang === 'mr' ? 'Marathi' : targetLang === 'hi' ? 'Hindi' : 'English';
       const groundedPayload = {
@@ -110,40 +112,73 @@ export async function answerFarmerQuestion(db, userId, { question, language = nu
         recentAlerts: impacts.slice(0, 3)
       };
 
-      const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${openaiKey}`
-        },
-        body: JSON.stringify({
-          model: env.integrations.openaiModel || 'gpt-4o-mini',
-          temperature: 0.2,
-          max_tokens: 260,
-          messages: [
-            {
-              role: 'system',
-              content:
-                `You are K.R.U.S.H.I, a farmer-friendly assistant. Answer in clear, simple ${langName} using ONLY the provided grounded JSON records for this authenticated farmer. Never invent numbers, crop suitability, chemical dosages, market prices, or government scheme approvals. If something is missing in the JSON, state it is unknown/not recorded.`
-            },
-            {
-              role: 'user',
-              content: `Question: ${q}\n\nGrounded Farm Facts:\n${JSON.stringify(groundedPayload)}`
-            }
-          ]
-        })
-      });
+      const callGroqChat = (targetModel) =>
+        fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqKey}`
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            temperature: 0.2,
+            max_tokens: 260,
+            messages: [
+              {
+                role: 'system',
+                content:
+                  `You are K.R.U.S.H.I, a farmer-friendly assistant. Answer in clear, simple ${langName} using ONLY the provided grounded JSON records for this authenticated farmer. Never invent numbers, crop suitability, chemical dosages, market prices, or government scheme approvals. If something is missing in the JSON, state it is unknown/not recorded.`
+              },
+              {
+                role: 'user',
+                content: `Question: ${q}\n\nGrounded Farm Facts:\n${JSON.stringify(groundedPayload)}`
+              }
+            ]
+          })
+        });
+
+      let usedModel = model;
+      let res = await callGroqChat(usedModel);
+      if (!res.ok && (res.status === 400 || res.status === 404)) {
+        let availableModels = [];
+        try {
+          const modelsRes = await fetchImpl('https://api.groq.com/openai/v1/models', {
+            headers: { Authorization: `Bearer ${groqKey}` }
+          });
+          if (modelsRes.ok) {
+            const modelsJson = await modelsRes.json();
+            availableModels = (modelsJson?.data || [])
+              .filter((m) => m?.id && !/whisper|guard|orpheus|tts|embed|moderation/i.test(m.id))
+              .map((m) => m.id);
+          }
+        } catch (_mErr) {
+          // Ignore models discovery errors
+        }
+        const candidates = [
+          ...new Set(['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', ...availableModels])
+        ].filter((c) => c !== usedModel);
+
+        for (const candidate of candidates.slice(0, 4)) {
+          usedModel = candidate;
+          res = await callGroqChat(usedModel);
+          if (res.ok) break;
+        }
+      }
 
       if (res.ok) {
         const json = await res.json();
         const text = json?.choices?.[0]?.message?.content?.trim();
         if (text) {
           finalAnswer = text;
-          assistantMode = 'deterministic_plus_openai_grounded';
+          assistantMode = 'deterministic_plus_groq_grounded';
+          assistantNote = `Groq (${usedModel})`;
         }
+      } else {
+        const errText = await res.text().catch(() => '');
+        assistantNote = `Groq chat fallback (${res.status} on ${usedModel}): ${errText.slice(0, 140)}`;
       }
-    } catch (_err) {
-      // Fall back cleanly to deterministicAnswer
+    } catch (err) {
+      assistantNote = `Groq chat fallback (${err.message})`;
     }
   }
 
@@ -152,6 +187,7 @@ export async function answerFarmerQuestion(db, userId, { question, language = nu
     answer: finalAnswer,
     deterministicAnswer,
     assistantMode,
+    assistantNote,
     provenanceFacts: facts,
     limitations: 'Grounded strictly in your saved farm records; no chemical dosage, yield guarantee, or scheme eligibility claim is generated.'
   };

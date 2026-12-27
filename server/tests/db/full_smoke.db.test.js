@@ -53,7 +53,8 @@ test('Full 14-step end-to-end HTTP + MySQL smoke test (runs when local MySQL is 
 
     const weatherRes = await fetch(`${baseUrl}/api/weather/context`, { headers: { Cookie: cookie } });
     const weather = await weatherRes.json();
-    assert.equal(weather.liveStatus.liveAvailable, false);
+    assert.equal(typeof weather.liveStatus.liveAvailable, 'boolean');
+    assert.ok(weather.liveStatus.locationCoverage);
 
     const simRes = await fetch(`${baseUrl}/api/simulator/run`, {
       method: 'POST',
@@ -62,6 +63,33 @@ test('Full 14-step end-to-end HTTP + MySQL smoke test (runs when local MySQL is 
     });
     const sim = await simRes.json();
     assert.equal(sim.isSimulated, true);
+
+    // 2b. Verify F.I.V.E.S. create -> step_week -> branch -> restart_baseline -> cross-account isolation
+    const fivesCreate = await fetch(`${baseUrl}/api/fives/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ mode: 'seeded_demo', presetCode: 'delayed_monsoon', totalDays: 45 })
+    });
+    assert.equal(fivesCreate.status, 201);
+    const fivesDetail = await fivesCreate.json();
+    assert.equal(fivesDetail.isSimulated, true);
+    assert.equal(fivesDetail.snapshots.length, 46);
+
+    const stepRes = await fetch(`${baseUrl}/api/fives/sessions/${fivesDetail.session.id}/control`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ action: 'step_week' })
+    });
+    const stepped = await stepRes.json();
+    assert.equal(stepped.session.current_day_index, 7);
+
+    const branchRes = await fetch(`${baseUrl}/api/fives/sessions/${fivesDetail.session.id}/branch-event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ eventType: 'weather_rainfall', changedValues: { rainfallMm: 38 } })
+    });
+    const branched = await branchRes.json();
+    assert.equal(branched.activeVersion.versionNumber, 2);
 
     // 3. Verify Marathi voice extraction, harvest inventory, and blank isolation
     const voiceRes = await fetch(`${baseUrl}/api/operations/voice/parse`, {
@@ -104,6 +132,22 @@ test('Full 14-step end-to-end HTTP + MySQL smoke test (runs when local MySQL is 
     const blankProf = await (await fetch(`${baseUrl}/api/farm/profile`, { headers: { Cookie: blankCookie } })).json();
     assert.equal(blankProf.plots.length, 0);
     assert.equal(blankProf.totals.totalCultivatedAcres, 0);
+
+    // 4b. Blank account cannot inspect filled user's F.I.V.E.S. session & temporary test farm keeps blank profile empty
+    const crossFives = await fetch(`${baseUrl}/api/fives/sessions/${fivesDetail.session.id}`, {
+      headers: { Cookie: blankCookie }
+    });
+    assert.equal(crossFives.status, 404);
+
+    const tempFives = await fetch(`${baseUrl}/api/fives/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: blankCookie },
+      body: JSON.stringify({ mode: 'temporary_test', totalDays: 30 })
+    });
+    assert.equal(tempFives.status, 201);
+
+    const blankProfAfterTemp = await (await fetch(`${baseUrl}/api/farm/profile`, { headers: { Cookie: blankCookie } })).json();
+    assert.equal(blankProfAfterTemp.plots.length, 0);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await db.close();

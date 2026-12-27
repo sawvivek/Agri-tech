@@ -1,16 +1,17 @@
 import React from 'react';
 import { Sprout, Trees, Layers, Wheat, Sun, Droplets, AlertTriangle, Leaf } from 'lucide-react';
 
+// Static crop category styles use botanical/earth neutrals — reserving amber/red strictly for alerts & urgency
 const CROP_STYLES = {
   soybean: { Icon: Sprout, bg: 'bg-[var(--badge-green-bg)] text-[var(--accent-green)] border-[var(--accent-green)]/30' },
-  tur: { Icon: Trees, bg: 'bg-[var(--badge-amber-bg)] text-[var(--accent-amber)] border-[var(--accent-amber)]/30' },
+  tur: { Icon: Trees, bg: 'bg-muted text-ink border-borderLine' },
   soybean_tur: { Icon: Layers, bg: 'bg-[var(--badge-green-bg)] text-[var(--accent-green)] border-[var(--accent-green)]/30' },
-  gram: { Icon: Leaf, bg: 'bg-[var(--badge-amber-bg)] text-[var(--accent-amber)] border-[var(--accent-amber)]/30' },
+  gram: { Icon: Leaf, bg: 'bg-muted text-ink border-borderLine' },
   moog: { Icon: Sprout, bg: 'bg-[var(--badge-green-bg)] text-[var(--accent-green)] border-[var(--accent-green)]/30' },
-  sorghum: { Icon: Wheat, bg: 'bg-[var(--badge-amber-bg)] text-[var(--accent-amber)] border-[var(--accent-amber)]/30' },
-  groundnut: { Icon: Sun, bg: 'bg-[var(--badge-amber-bg)] text-[var(--accent-amber)] border-[var(--accent-amber)]/30' },
+  sorghum: { Icon: Wheat, bg: 'bg-muted text-ink border-borderLine' },
+  groundnut: { Icon: Sun, bg: 'bg-[var(--badge-blue-bg)] text-[var(--accent-blue)] border-[var(--accent-blue)]/30' },
   sugarcane: { Icon: Droplets, bg: 'bg-[var(--badge-blue-bg)] text-[var(--accent-blue)] border-[var(--accent-blue)]/30' },
-  saffron: { Icon: AlertTriangle, bg: 'bg-[var(--badge-red-bg)] text-[var(--accent-red)] border-[var(--accent-red)]/30' }
+  saffron: { Icon: AlertTriangle, bg: 'bg-muted text-inkMuted border-borderLine' }
 };
 
 function resolveStyle(name = '') {

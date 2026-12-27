@@ -49,6 +49,7 @@ export function HarvestReviewPage() {
   const [cmpFuturePrice, setCmpFuturePrice] = useState('');
   const [cmpStorageMonthly, setCmpStorageMonthly] = useState('');
   const [cmpResult, setCmpResult] = useState(null);
+  const [prefMarketInput, setPrefMarketInput] = useState('');
 
   // Crop loss form
   const [lossPlotId, setLossPlotId] = useState('');
@@ -73,6 +74,7 @@ export function HarvestReviewPage() {
         apiRequest('/api/farm/profile')
       ]);
       setData(hRes);
+      setPrefMarketInput(hRes?.preferredMarket || '');
       const pl = fRes?.plots || [];
       setPlots(pl);
       if (pl.length && !lotPlotId) {
@@ -156,6 +158,19 @@ export function HarvestReviewPage() {
         }
       });
       setCmpResult(res);
+    } catch (err) {
+      setErrorMsg(err.message);
+    }
+  };
+
+  const handleSavePreferredMarket = async () => {
+    setErrorMsg('');
+    try {
+      const updated = await apiRequest('/api/harvest/preferred-market', {
+        method: 'POST',
+        body: { preferredMarket: prefMarketInput }
+      });
+      setData(updated);
     } catch (err) {
       setErrorMsg(err.message);
     }
@@ -409,14 +424,38 @@ export function HarvestReviewPage() {
               <StatusBadge variant={data?.market?.isLive ? 'favourable' : 'simulated'} label={data?.market?.isLive ? 'LIVE AGMARKNET' : 'DEMO FIXTURE — NOT LIVE'} />
             </div>
             <p className="text-xs text-inkMuted">{data?.market?.sourceLabel}</p>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <label htmlFor="pref-mandi" className="font-semibold">Preferred APMC / Market:</label>
+              <input
+                id="pref-mandi"
+                type="text"
+                value={prefMarketInput}
+                onChange={(e) => setPrefMarketInput(e.target.value)}
+                placeholder="e.g., Udgir APMC or Latur APMC"
+                className="px-2.5 py-1.5 rounded-lg border border-borderLine bg-surface min-h-0"
+              />
+              <button
+                type="button"
+                onClick={handleSavePreferredMarket}
+                className="px-3 py-1.5 rounded-lg bg-brand text-white font-bold min-h-0"
+              >
+                Save Preferred Mandi
+              </button>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {(data?.market?.records || []).map((rec, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-surface border border-borderLine text-xs space-y-1">
-                  <div className="flex justify-between font-bold text-sm">
+                <div key={idx} className={`p-3 rounded-xl bg-surface border text-xs space-y-1 ${rec.isPreferredMarket ? 'border-2 border-brand' : 'border-borderLine'}`}>
+                  <div className="flex flex-wrap justify-between gap-1 font-bold text-sm">
                     <span>{rec.commodity} — {rec.marketName}</span>
                     <span>{formatRs(rec.modalPricePaise)}/{rec.unit}</span>
                   </div>
-                  <p className="text-inkMuted">Min {formatRs(rec.minPricePaise)} – Max {formatRs(rec.maxPricePaise)} • Date: {rec.priceDate}</p>
+                  <p className="text-inkMuted">
+                    {rec.state} / {rec.district} • Min {formatRs(rec.minPricePaise)} – Max {formatRs(rec.maxPricePaise)} • Reporting Date: {rec.priceDate}
+                  </p>
+                  <p className="text-[11px] text-inkMuted">
+                    {rec.variety ? `Variety: ${rec.variety}` : 'Variety: N/A'} • {rec.grade ? `Grade: ${rec.grade}` : 'Grade: N/A'}
+                    {rec.arrivalsTonnes !== null && rec.arrivalsTonnes !== undefined ? ` • Arrivals: ${rec.arrivalsTonnes} t` : ''}
+                  </p>
                   <p className="text-[11px] text-inkMuted">{rec.sourceLabel}</p>
                 </div>
               ))}

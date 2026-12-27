@@ -10,14 +10,14 @@ import {
   ChevronLeft,
   CheckCircle2,
   HelpCircle,
-  Plus,
-  LocateFixed
+  Plus
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
+import { LocationSelectorFields } from '../components/LocationSelectorFields.jsx';
 
 export function OnboardingPage() {
   const { t } = useTranslation();
@@ -26,17 +26,21 @@ export function OnboardingPage() {
   const { language, changeLanguage } = useTheme();
 
   const [step, setStep] = useState(1);
-  const [locations, setLocations] = useState([]);
+  const [statesList, setStatesList] = useState([]);
   const [farmData, setFarmData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [gpsStatus, setGpsStatus] = useState('');
 
   // Form states
+  const [stateName, setStateName] = useState('Maharashtra');
   const [district, setDistrict] = useState('');
   const [taluka, setTaluka] = useState('');
   const [village, setVillage] = useState('');
+  const [pinCode, setPinCode] = useState('');
+  const [latitude, setLatitude] = useState(null);
+  const [longitude, setLongitude] = useState(null);
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
   const [locationMethod, setLocationMethod] = useState('manual');
   const [approxAcres, setApproxAcres] = useState('');
   const [objective, setObjective] = useState('balance_risk_return');
@@ -59,18 +63,24 @@ export function OnboardingPage() {
 
   useEffect(() => {
     Promise.all([
-      apiRequest('/api/farm/locations/maharashtra'),
+      apiRequest('/api/farm/locations'),
       apiRequest('/api/farm/profile')
     ])
       .then(([locRes, profRes]) => {
-        setLocations(locRes.districts || []);
+        setStatesList(locRes.states || []);
         setFarmData(profRes);
         const p = profRes.profile;
+        const f = profRes.farms?.[0];
         if (p) {
           setStep(Math.min(7, Math.max(1, p.onboardingStep || 1)));
+          setStateName(p.state || 'Maharashtra');
           setDistrict(p.district || '');
           setTaluka(p.taluka || '');
           setVillage(p.village || '');
+          setPinCode(p.pinCode || '');
+          setLatitude(f?.latitude ?? null);
+          setLongitude(f?.longitude ?? null);
+          setLocationConfirmed(Boolean(f?.location_confirmed));
           setLocationMethod(p.locationMethod || 'manual');
           setApproxAcres(p.approxCultivatedAcres ? String(p.approxCultivatedAcres) : '');
           setObjective(p.primaryObjective || 'balance_risk_return');
@@ -80,9 +90,6 @@ export function OnboardingPage() {
       .catch((err) => setErrorMsg(err.message))
       .finally(() => setLoading(false));
   }, []);
-
-  const selectedDistrictObj = locations.find((d) => d.district === district);
-  const talukas = selectedDistrictObj?.talukas || [];
 
   const saveStep = async (nextStep, complete = false) => {
     setSaving(true);
@@ -94,10 +101,14 @@ export function OnboardingPage() {
           primaryLanguage: language,
           onboardingStep: nextStep,
           onboardingCompleted: complete,
-          state: 'Maharashtra',
+          state: stateName || 'Maharashtra',
           district: district || null,
           taluka: taluka || null,
           village: village || null,
+          pinCode: pinCode || null,
+          latitude: latitude !== '' && latitude !== null ? Number(latitude) : null,
+          longitude: longitude !== '' && longitude !== null ? Number(longitude) : null,
+          locationConfirmed,
           locationMethod: district ? locationMethod : 'none',
           approxCultivatedAcres: approxAcres ? Number(approxAcres) : null,
           primaryObjective: objective || null,
@@ -116,26 +127,6 @@ export function OnboardingPage() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleRequestGps = () => {
-    if (!navigator.geolocation) {
-      setGpsStatus(t('onboarding.gpsDeclinedNote'));
-      setLocationMethod('manual');
-      return;
-    }
-    setGpsStatus('Checking optional browser location...');
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        setLocationMethod('gps');
-        setGpsStatus(`Location captured (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}). Select district/taluka below.`);
-      },
-      () => {
-        setLocationMethod('manual');
-        setGpsStatus(t('onboarding.gpsDeclinedNote'));
-      },
-      { timeout: 6000 }
-    );
   };
 
   const handleAddPlot = async (e) => {
@@ -285,60 +276,33 @@ export function OnboardingPage() {
               <strong>{t('onboarding.whyUseful')}:</strong> {t('onboarding.step2Why')}
             </div>
 
-            <button
-              type="button"
-              onClick={handleRequestGps}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-borderLine bg-surface text-sm font-semibold hover:bg-muted"
-            >
-              <LocateFixed className="w-4 h-4 text-brand" aria-hidden="true" />
-              <span>{t('onboarding.useGps')}</span>
-            </button>
-            {gpsStatus && <p className="text-xs text-inkMuted">{gpsStatus}</p>}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="ob-district" className="block text-sm font-semibold mb-1">District (Maharashtra)</label>
-                <select
-                  id="ob-district"
-                  value={district}
-                  onChange={(e) => {
-                    setDistrict(e.target.value);
-                    setTaluka('');
-                  }}
-                  className="w-full px-3 py-2.5 rounded-xl border border-borderLine bg-surface"
-                >
-                  <option value="">-- Select District --</option>
-                  {locations.map((d) => (
-                    <option key={d.district} value={d.district}>{d.district}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="ob-taluka" className="block text-sm font-semibold mb-1">Taluka</label>
-                <select
-                  id="ob-taluka"
-                  value={taluka}
-                  onChange={(e) => setTaluka(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-borderLine bg-surface"
-                >
-                  <option value="">-- Select Taluka --</option>
-                  {talukas.map((tk) => (
-                    <option key={tk} value={tk}>{tk}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div>
-              <label htmlFor="ob-village" className="block text-sm font-semibold mb-1">Village (optional)</label>
-              <input
-                id="ob-village"
-                type="text"
-                value={village}
-                onChange={(e) => setVillage(e.target.value)}
-                placeholder="Enter village name"
-                className="w-full px-3 py-2.5 rounded-xl border border-borderLine bg-surface"
-              />
-            </div>
+            <LocationSelectorFields
+              idPrefix="ob"
+              statesList={statesList}
+              showConfirmCheckbox
+              value={{
+                state: stateName,
+                district,
+                taluka,
+                village,
+                pinCode,
+                latitude,
+                longitude,
+                locationConfirmed,
+                locationMethod
+              }}
+              onChange={(next) => {
+                setStateName(next.state || 'Maharashtra');
+                setDistrict(next.district || '');
+                setTaluka(next.taluka || '');
+                setVillage(next.village || '');
+                setPinCode(next.pinCode || '');
+                setLatitude(next.latitude ?? null);
+                setLongitude(next.longitude ?? null);
+                setLocationConfirmed(Boolean(next.locationConfirmed));
+                if (next.locationMethod) setLocationMethod(next.locationMethod);
+              }}
+            />
           </div>
         )}
 

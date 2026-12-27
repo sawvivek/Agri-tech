@@ -18,6 +18,17 @@ export function createHarvestRouter({ db, env }) {
   router.get(
     '/',
     asyncHandler(async (req, res) => {
+      const commodity = typeof req.query?.commodity === 'string' ? req.query.commodity.trim() : null;
+      const data = await getHarvestMarketReviewData(db, req.session.userId, { ...env, selectedCommodity: commodity || null });
+      res.json(data);
+    })
+  );
+
+  router.post(
+    '/preferred-market',
+    asyncHandler(async (req, res) => {
+      const marketName = String(req.body?.preferredMarket || '').trim().slice(0, 160) || null;
+      await db.query('UPDATE farmer_profiles SET preferred_market = ? WHERE user_id = ?', [marketName, req.session.userId]);
       const data = await getHarvestMarketReviewData(db, req.session.userId, env);
       res.json(data);
     })

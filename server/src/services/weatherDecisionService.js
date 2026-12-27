@@ -132,13 +132,61 @@ export function evaluateWeatherOrResourceImpact({
   return impacts;
 }
 
-export async function getWeatherAndResourceContext(db, userId, env) {
+export async function getWeatherAndResourceContext(db, userId, env, override = {}) {
   const provider = createWeatherProvider(env);
   const farms = await db.query('SELECT * FROM farms WHERE user_id = ? ORDER BY id ASC LIMIT 1', [userId]);
+  const profRows = await db.query(
+    'SELECT state, district, taluka, village, pin_code FROM farmer_profiles WHERE user_id = ? LIMIT 1',
+    [userId]
+  );
+  const plots = await db.query(
+    'SELECT id, plot_name, district, taluka, village_location AS village, pin_code, latitude, longitude FROM plots WHERE user_id = ? AND is_archived = 0 ORDER BY id ASC',
+    [userId]
+  );
   const farm = farms[0] || null;
-  const district = farm?.district || 'Latur';
+  const prof = profRows[0] || null;
 
-  const liveStatus = await provider.fetchLiveDistrictWeather(district);
+  const selectedPlotId = override?.plotId ? Number(override.plotId) : null;
+  const selectedPlot = selectedPlotId ? plots.find((p) => Number(p.id) === selectedPlotId) : null;
+
+  const hasCustomOverride = Boolean(
+    override?.state ||
+    override?.district ||
+    override?.taluka ||
+    override?.village ||
+    override?.pinCode ||
+    (override?.latitude !== undefined && override?.latitude !== null && override?.latitude !== '')
+  );
+
+  const state = optionalString(override?.state, 120) || farm?.state || prof?.state || 'Maharashtra';
+  const district =
+    optionalString(override?.district, 120) ||
+    (hasCustomOverride ? null : (selectedPlot?.district || farm?.district || prof?.district || 'Latur'));
+  const taluka = hasCustomOverride
+    ? optionalString(override?.taluka, 120)
+    : (selectedPlot?.taluka || farm?.taluka || prof?.taluka || null);
+  const village = hasCustomOverride
+    ? optionalString(override?.village, 160)
+    : (selectedPlot?.village || farm?.village || prof?.village || null);
+  const pinCode = hasCustomOverride
+    ? optionalString(override?.pinCode, 12)
+    : (selectedPlot?.pin_code || farm?.pin_code || prof?.pin_code || null);
+  const latitude = hasCustomOverride
+    ? validateOptionalNumber(override?.latitude, 'latitude', { min: -90, max: 90 })
+    : (selectedPlot?.latitude ?? farm?.latitude ?? null);
+  const longitude = hasCustomOverride
+    ? validateOptionalNumber(override?.longitude, 'longitude', { min: -180, max: 180 })
+    : (selectedPlot?.longitude ?? farm?.longitude ?? null);
+
+  const liveStatus = await provider.fetchLiveDistrictWeather({
+    state,
+    district,
+    taluka,
+    village,
+    pinCode,
+    latitude,
+    longitude
+  });
   const weatherHistory = await db.query(
     `SELECT * FROM weather_records
      WHERE (user_id = ? OR user_id IS NULL) AND district = ?
@@ -180,6 +228,28 @@ export async function getWeatherAndResourceContext(db, userId, env) {
       timeZone: 'Asia/Kolkata'
     },
     district,
+    locationContext: {
+      state,
+      district,
+      taluka,
+      village,
+      pinCode,
+      latitude,
+      longitude,
+      plotId: selectedPlot ? selectedPlot.id : null,
+      plotName: selectedPlot ? selectedPlot.plot_name : null,
+      isCustomQuery: hasCustomOverride || Boolean(selectedPlot),
+      savedFarmLocation: {
+        state: farm?.state || prof?.state || 'Maharashtra',
+        district: farm?.district || prof?.district || null,
+        taluka: farm?.taluka || prof?.taluka || null,
+        village: farm?.village || prof?.village || null,
+        pinCode: farm?.pin_code || prof?.pin_code || null,
+        latitude: farm?.latitude ?? null,
+        longitude: farm?.longitude ?? null
+      }
+    },
+    plots,
     liveStatus,
     availableDemoFixtures: DEMO_WEATHER_FIXTURES.Latur,
     weatherHistory,
@@ -206,6 +276,7 @@ export async function recordFarmerRainfallOrWeatherFixture(db, userId, env, payl
       providerName: fixture.providerName,
       providerVersion: fixture.providerVersion,
       sourceLabel: fixture.sourceLabel,
+      locationCoverage: fixture.locationCoverage,
       isLive: 0,
       rainfallMm: fixture.rainfallMm,
       tempMinC: fixture.tempMinC,
@@ -225,6 +296,7 @@ export async function recordFarmerRainfallOrWeatherFixture(db, userId, env, payl
       providerName: 'Farmer Rain Gauge / Field Observation',
       providerVersion: 'farmer-input',
       sourceLabel: 'Farmer-reported rainfall observation',
+      locationCoverage: `Farmer field (${farm?.village || district})`,
       isLive: 0,
       rainfallMm,
       tempMinC: null,
@@ -239,13 +311,14 @@ export async function recordFarmerRainfallOrWeatherFixture(db, userId, env, payl
   const nowSql = new Date().toISOString().slice(0, 19).replace('T', ' ');
   const insertRes = await db.query(
     `INSERT INTO weather_records
-      (user_id, district, taluka, record_kind, provider_name, provider_version, source_label, is_live,
+      (user_id, district, taluka, location_coverage, record_kind, provider_name, provider_version, source_label, is_live,
        observed_or_issued_at, retrieved_at, temp_min_c, temp_max_c, rainfall_mm, humidity_pct, wind_kmph, warning_level, summary_text)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       userId,
       district,
       farm?.taluka || null,
+      recordData.locationCoverage || `District-level (${district})`,
       recordData.recordKind,
       recordData.providerName,
       recordData.providerVersion,

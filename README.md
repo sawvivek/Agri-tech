@@ -12,7 +12,7 @@ Farmer-first, multilingual (**Marathi**, **Hindi**, **English**), JavaScript ful
 
 1. **Person vs. Land Separation**: A farmer account identifies a person; plots identify cultivated land under `owned`, `leased`, `sharecropped`, `family_managed`, or `other` arrangements. Aadhaar, government Farmer ID, land titles, and email are **not required** for ordinary farm workflows.
 2. **Data Origin & Provenance**: Every record preserves and displays whether it is `farmer_reported`, `verified` (ICAR-CRIDA / Maharashtra agricultural university rule), `estimated`, `demo_synthetic`, or `simulated`, leaving missing fields honestly as **Unknown** instead of inventing numbers.
-3. **Deterministic Calculations Over AI Guesses**: Area conversions, rupee/integer-paise accounting, harvest stock bounds, rule-based crop suitability, and weather-to-plot impact mapping run in deterministic Node.js services. Optional AI (Groq Whisper STT / OpenAI assistant) assists only with language transcription and grounded explanation — never inventing diagnoses, dosages, prices, or eligibility.
+3. **Deterministic Calculations Over AI Guesses**: Area conversions, rupee/integer-paise accounting, harvest stock bounds, rule-based crop suitability, and weather-to-plot impact mapping run in deterministic Node.js services. Optional AI (Groq Whisper STT / Groq assistant) assists only with language transcription and grounded explanation — never inventing diagnoses, dosages, prices, or eligibility.
 4. **Honest Risk & Probabilities**: Scenario outputs strictly separate **Target Achievement Probability**, **Financial Loss Probability**, and **Model & Data Confidence (Evidence Only)** — falling back to transparent risk bands (`Lower` / `Moderate` / `Elevated` / `Unknown`) when cost/yield distributions are incomplete.
 5. **Real Time vs. Simulation Time**: Live system time (`Asia/Kolkata` display, UTC MySQL storage) and real/farmer observations never mix with Scenario Lab simulations (`is_simulated = 1`), and farmer plan changes always require explicit confirmation to create a new immutable plan version.
 
@@ -24,14 +24,14 @@ Farmer-first, multilingual (**Marathi**, **Hindi**, **English**), JavaScript ful
 flowchart TD
     A["1. Landing & Auth (/) — Marathi / Hindi / English + Display Controls"] --> B{"Choose Entry"}
     B -->|"Blank Account (From Zero)"| C["2. 7-Step Progressive Onboarding (/onboarding)"]
-    B -->|"Filled Latur Sample / Sign In"| D["3. Home Dashboard (/) — IST Clock, Farm KPIs, Alerts, Due Work"]
+    B -->|"Filled Latur Sample / Sign In"| D["3. Home Dashboard (/) — IST Clock, Farm KPIs, Start F.I.V.E.S."]
     C --> D
-    D --> E["4. My Farm Profile (/profile) — Plots, Arrangements, Blocks, Water, Power"]
+    D --> E["4. My Farm Profile (/profile) — Plots, Arrangements, Blocks, PIN, Water, Power"]
     E --> F["5. Plan My Season (/planner) — ICAR-CRIDA / Agri Univ Rules & Immutable Approval"]
-    F --> G["6. Weather & Water (/weather) — Real vs Demo Boundary & 6-Question Plot Alerts"]
-    G --> H["7. Scenario Lab (/simulator) — 1-Screen What-If Risk & Farmer Revision"]
-    H --> I["8. Diary & Ledger (/diary) — Voice/Text Operations, Paise Ledger, Crop Health, Assistant"]
-    I --> J["9. Harvest & Review (/harvest) — Lots, Partial Sales, AGMARKNET, Crop Loss, Next-Season Draft"]
+    F --> G["6. Weather & Water (/weather) — IMD Coverage Boundary & 6-Question Plot Alerts"]
+    G --> H["7. Scenario Lab (/simulator) & F.I.V.E.S. (/fives) — 1-Screen Risk & 2D Virtual Farm Simulation"]
+    H --> I["8. Diary & Ledger (/diary) — Groq/Browser Voice Diary, Paise Ledger, Crop Health, Assistant"]
+    I --> J["9. Harvest & Review (/harvest) — Lots, Partial Sales, OGD AGMARKNET, Crop Loss, Next-Season Draft"]
     J -.->|"Farmer confirms carry-forward"| F
 ```
 
@@ -69,17 +69,14 @@ flowchart TD
    - Built around `weatherProvider.js` and `weatherDecisionService.js` (`server/src/services/`): cleanly shows when live IMD access is unavailable and separates farmer-observed rainfall (`farmer_rainfall`), irrigation/power-outage events, and explicitly labelled demo weather fixtures (`Demo weather data — not live`).
    - Maps weather or resource changes onto saved plots/crops as persisted notifications and 6-question action cards (*What changed? Which plot/crop? Why it matters? What can I do now? By when? How reliable?*), without inventing deadlines.
 
-7. **1-Screen What-If Scenario Lab (`/simulator` — [`ScenarioLabPage.jsx`](client/src/pages/ScenarioLabPage.jsx))**
-   - Designed cleanly in a strict one-screen non-scrolling shell (`compactMode`) on desktop/tablet and a 3-step focused tab flow (`1. Scenario`, `2. Compare & Risk`, `3. Decide`) on phones.
-   - Adjust sliders/presets (**Delayed Monsoon**, **Prolonged Dry Spell**, **Reduced Borewell**, **Farm-Pond Shortage**, **Power Outage/Shift**, **Heavy Rain Window**, **Pest Concern**, **Input Cost %**, **Sale Price %**).
-   - Evaluates three distinct measures (`1. Target Achievement Probability`, `2. Financial Loss Probability`, `3. Model & Data Confidence`), seeded reproducible Monte Carlo only when cost/yield/price assumptions exist, alternative action trade-offs, and **Apply as Farmer-Approved Plan Revision** (saved in `scenario_runs` with `is_simulated = 1` without mutating baseline/live logs).
-   - Includes an isolated **`ml-random-forest` Inspector Modal** (`mlAdapter.js`) demonstrating chronological train/test gating (`DEMO MODEL — SYNTHETIC TRAINING DATA` vs insufficient live data refusal).
+7. **1-Screen What-If Scenario Lab (`/simulator` — [`ScenarioLabPage.jsx`](client/src/pages/ScenarioLabPage.jsx)) & F.I.V.E.S. (`/fives` — [`FivesPage.jsx`](client/src/pages/FivesPage.jsx))**
+   - **Scenario Lab (`/simulator`)**: One-screen non-scrolling layout comparing Baseline vs Scenario assumptions, 3 separate measures, seeded Monte Carlo where cost/yield/price inputs exist, and gated `ml-random-forest` inspector.
+   - **F.I.V.E.S. (`/fives`)**: *Farmer's Interactive Virtual Ecosystem Simulation — A five-star test of agricultural resourcefulness*. Features a 9-step prefill setup wizard (`seeded_demo`, `my_farm`, `live_input`, `temporary_test`), proportional 2D SVG virtual field ([`FivesFieldSvg.jsx`](client/src/components/FivesFieldSvg.jsx)), daily accelerated stepping (`Play`, `Pause`, `+1d`, `+1wk`, `1x/3x/7x`, timeline scrubber), forward-only mid-run weather/water/power changes, validated plot splits & crop swaps (`UNVALIDATED EXPERIMENT` tagging when outside verified rules), Baseline vs Branch comparison, `Reset simulation`, and confirmation-gated `Apply to My Farm Plan`.
 
-8. **Daily Operations Diary, Multilingual Voice Entry, Ledger, Crop Health & Assistant (`/diary` — [`DiaryLedgerPage.jsx`](client/src/pages/DiaryLedgerPage.jsx))**
-   - **Voice & Text Diary**: Uses Groq `whisper-large-v3-turbo` when `GROQ_API_KEY` is configured, falling back to browser Web Speech or manual entry, plus deterministic Marathi/Hindi/English & Devanagari numeral parsing (`"आज Field A मध्ये दोन तास पाणी दिले आणि खतासाठी बाराशे रुपये खर्च झाले."` -> Plot A, 2h irrigation, ₹1,200 fertiliser). Always requires **farmer confirmation** before saving and prompts if plot is ambiguous.
-   - **Financial Ledger**: Stores transactions strictly in integer **paise**, reconciles totals from rows, supports receipt attachment (`multer`), inline audited edits, and soft voiding (`is_voided`) instead of silent deletes.
-   - **Crop Health**: Records farmer-observed symptoms, severity, and photo uploads with safe KVK/extension guidance (no unverified chemical dosages or image diagnosis claims).
-   - **Farm-Scoped Assistant**: Answers farmer questions strictly from authenticated farm records using deterministic services first, optionally phrased with OpenAI (`deterministic_plus_openai_grounded`).
+8. **Daily Operations Diary, Groq Voice/TTS, Ledger, Crop Health & Assistant (`/diary` — [`DiaryLedgerPage.jsx`](client/src/pages/DiaryLedgerPage.jsx))**
+   - **Voice & Text Diary**: Uses **Groq as the sole AI provider** (`GROQ_API_KEY`, `GROQ_STT_MODEL`, optional `GROQ_TTS_MODEL`) for optional speech transcription and audio playback, falling back to browser Web Speech / `speechSynthesis` or manual entry, plus deterministic Marathi/Hindi/English & Devanagari numeral parsing (`"आज Field A मध्ये दोन तास पाणी दिले आणि खतासाठी बाराशे रुपये खर्च झाले."` -> Plot A, 2h irrigation, ₹1,200 fertiliser). Always requires **farmer confirmation** before saving.
+   - **Financial Ledger**: Integer **paise** accounting, row-reconciled totals, receipt upload (`multer`), audited edits, and soft voiding (`is_voided`).
+   - **Crop Health & Scoped Assistant**: Logs farmer-observed symptoms with safe KVK guidance (never inventing disease diagnoses or chemical dosages) and answers farmer questions strictly from authenticated farm records using deterministic lookups + optional `GROQ_TEXT_MODEL` / `GROQ_MODEL`.
 
 9. **Harvest, Market/Sales, Crop-Loss Assistance & End-of-Season Review (`/harvest` — [`HarvestReviewPage.jsx`](client/src/pages/HarvestReviewPage.jsx))**
    - **Harvest Lots & Storage**: Tracks harvested qty, storage movements (`loss`, `out`, `retention`), and live remaining stock bars; rejects partial sales exceeding available stock.
@@ -87,8 +84,8 @@ flowchart TD
    - **Crop-Loss Assistance**: Generates evidence logs, downloadable preparation checklists, honest eligibility labels (`possible_match`, `more_info_needed`), and official [`pmfby.gov.in`](https://pmfby.gov.in/) links without claiming guaranteed compensation.
    - **Season Review & Next-Season Handoff**: Compares planned vs recorded expenditure, lists missing-data flags, summarizes measured facts (*What Changed?*), and drafts next-season plot suggestions requiring explicit farmer confirmation.
 
-10. **Guided 14-Step Presenter Mode (`/demo-guide` — [`DemoGuidePage.jsx`](client/src/pages/DemoGuidePage.jsx))**
-    - Built-in repeatable walkthrough linking directly to each screen across both the **Filled Sample** and **Blank Farmer** demonstration path.
+10. **Guided 18-Step Presenter Mode (`/demo-guide` — [`DemoGuidePage.jsx`](client/src/pages/DemoGuidePage.jsx))**
+    - Built-in repeatable walkthrough covering all 18 verification steps across Filled Sample, F.I.V.E.S. virtual simulation, and Blank Farmer.
 
 ---
 
@@ -218,10 +215,11 @@ npm run test:db
 
 ## Optional External API Keys (Put Only in `server/.env`)
 
-- **Groq Speech-to-Text**: Set `GROQ_API_KEY` (and `GROQ_STT_MODEL=whisper-large-v3-turbo` or `whisper-large-v3`). Without it, diary voice input falls back cleanly to browser Web Speech or manual text + deterministic Marathi/Hindi/English extraction.
-- **India Meteorological Department (IMD)**: Register at `https://api.imd.gov.in/public/` (requires static public IP whitelisting, API key, and JWT token). Set `IMD_API_BASE_URL` and `IMD_API_KEY`. Without them, the Weather page clearly displays `Live Weather Unavailable` and tags fixture events `Demo weather data — not live`.
-- **AGMARKNET Market Prices**: Set `AGMARKNET_API_URL` and `AGMARKNET_API_KEY`. Without them, market data is explicitly tagged `Demo market fixture — not live AGMARKNET data`.
-- **OpenAI API**: Optional `OPENAI_API_KEY` for farmer-scoped natural phrasing on the contextual assistant; all arithmetic and dashboard state remain deterministic without it.
+Groq is the **single backend AI provider**. The complete seeded demonstration and F.I.V.E.S. simulation run locally with all keys blank:
+
+- **Groq (Sole AI Provider)**: Set `GROQ_API_KEY` plus configurable `GROQ_STT_MODEL`, `GROQ_TEXT_MODEL` / `GROQ_MODEL`, and optional `GROQ_TTS_MODEL` in `server/.env`. Never expose keys to React or any `VITE_` variable. When unconfigured or unavailable, manual text entry, browser speech fallback, and deterministic farm calculations stay active.
+- **India Meteorological Department (IMD)**: Start at `https://api.imd.gov.in/public/` (requires static public IP whitelisting, registration, and token). Configure `IMD_API_KEY` (and endpoint if needed) in `server/.env`. Without them, the Weather panel displays `Live Weather Unavailable` with location coverage provenance and explicitly labels offline fixtures `Demo weather data — not live`.
+- **AGMARKNET / Open Government Data (data.gov.in)**: Configure `AGMARKNET_API_KEY` and `AGMARKNET_RESOURCE_ID` (such as `9ef84268-d588-465a-a308-a864a43d0070` verified from `data.gov.in`). Without them, market data is tagged `Demo market fixture — not live AGMARKNET data`.
 
 ---
 

@@ -47,8 +47,8 @@ export async function getFullFarmProfile(db, userId) {
   const userRows = await db.query(
     `SELECT u.id, u.display_name, u.preferred_language, u.is_demo, u.demo_variant,
             fp.primary_language, fp.additional_languages_json, fp.onboarding_step, fp.onboarding_completed,
-            fp.state, fp.district, fp.taluka, fp.village, fp.location_method,
-            fp.approx_cultivated_acres, fp.primary_objective, fp.target_net_income_paise,
+            fp.state, fp.district, fp.taluka, fp.village, fp.pin_code, fp.location_method,
+            fp.approx_cultivated_acres, fp.primary_objective, fp.preferred_market, fp.target_net_income_paise,
             fp.data_origin AS profile_origin
      FROM users u
      LEFT JOIN farmer_profiles fp ON fp.user_id = u.id
@@ -158,9 +158,11 @@ export async function getFullFarmProfile(db, userId) {
       district: profileRow.district || null,
       taluka: profileRow.taluka || null,
       village: profileRow.village || null,
+      pinCode: profileRow.pin_code || null,
       locationMethod: profileRow.location_method || 'none',
       approxCultivatedAcres: profileRow.approx_cultivated_acres !== null ? Number(profileRow.approx_cultivated_acres) : null,
       primaryObjective: profileRow.primary_objective || null,
+      preferredMarket: profileRow.preferred_market || null,
       targetNetIncomePaise: profileRow.target_net_income_paise !== null ? Number(profileRow.target_net_income_paise) : null,
       dataOrigin: profileRow.profile_origin || 'farmer_reported'
     },
@@ -199,9 +201,14 @@ export async function updateOnboardingProfile(db, userId, payload) {
   const district = payload.district !== undefined ? optionalString(payload.district, 120) : prev.district;
   const taluka = payload.taluka !== undefined ? optionalString(payload.taluka, 120) : prev.taluka;
   const village = payload.village !== undefined ? optionalString(payload.village, 160) : prev.village;
+  const pinCode = payload.pinCode !== undefined ? optionalString(payload.pinCode, 12) : prev.pin_code;
   const locationMethod = payload.locationMethod !== undefined
     ? validateEnum(payload.locationMethod, new Set(['none', 'manual', 'gps', 'demo_synthetic']), 'locationMethod')
     : prev.location_method;
+  const latitude = payload.latitude !== undefined ? validateOptionalNumber(payload.latitude, 'latitude', { min: -90, max: 90 }) : null;
+  const longitude = payload.longitude !== undefined ? validateOptionalNumber(payload.longitude, 'longitude', { min: -180, max: 180 }) : null;
+  const locationConfirmed = payload.locationConfirmed === true ? 1 : 0;
+  const preferredMarket = payload.preferredMarket !== undefined ? optionalString(payload.preferredMarket, 160) : prev.preferred_market;
   const approxCultivatedAcres = payload.approxCultivatedAcres !== undefined
     ? validateOptionalNumber(payload.approxCultivatedAcres, 'approxCultivatedAcres', { min: 0.05, max: 10000 })
     : prev.approx_cultivated_acres;
@@ -209,17 +216,20 @@ export async function updateOnboardingProfile(db, userId, payload) {
     ? (payload.primaryObjective ? validateEnum(payload.primaryObjective, ALLOWED_OBJECTIVES, 'primaryObjective') : null)
     : prev.primary_objective;
   const targetNetIncomePaise = payload.targetNetIncomePaise !== undefined
-    ? (payload.targetNetIncomePaise === null || payload.targetNetIncomePaise === ''
-        ? null
-        : Math.round(validateOptionalNumber(payload.targetNetIncomePaise, 'targetNetIncomePaise', { min: 0, max: 10000000000 })))
+    ? (targetValueOrNull(payload.targetNetIncomePaise))
     : prev.target_net_income_paise;
+
+  function targetValueOrNull(v) {
+    if (v === null || v === '') return null;
+    return Math.round(validateOptionalNumber(v, 'targetNetIncomePaise', { min: 0, max: 10000000000 }));
+  }
 
   await db.withTransaction(async (txDb) => {
     await txDb.query(
       `UPDATE farmer_profiles
        SET primary_language = ?, onboarding_step = ?, onboarding_completed = ?,
-           state = ?, district = ?, taluka = ?, village = ?, location_method = ?,
-           approx_cultivated_acres = ?, primary_objective = ?, target_net_income_paise = ?
+           state = ?, district = ?, taluka = ?, village = ?, pin_code = ?, location_method = ?,
+           approx_cultivated_acres = ?, primary_objective = ?, preferred_market = ?, target_net_income_paise = ?
        WHERE user_id = ?`,
       [
         primaryLanguage,
@@ -229,9 +239,11 @@ export async function updateOnboardingProfile(db, userId, payload) {
         district,
         taluka,
         village,
+        pinCode,
         locationMethod,
         approxCultivatedAcres,
         primaryObjective,
+        preferredMarket,
         targetNetIncomePaise,
         userId
       ]
@@ -240,12 +252,12 @@ export async function updateOnboardingProfile(db, userId, payload) {
 
     // Ensure at least one farm record exists once district/taluka or cultivated acres are saved
     const farms = await txDb.query('SELECT id FROM farms WHERE user_id = ? ORDER BY id ASC LIMIT 1', [userId]);
-    if (!farms.length && (district || taluka || approxCultivatedAcres)) {
+    if (!farms.length && (district || taluka || village || pinCode || approxCultivatedAcres || latitude !== null)) {
       const farmName = village ? `${village} Farm` : 'My Cultivated Farm';
       await txDb.query(
         `INSERT INTO farms
-          (user_id, name, state, district, taluka, village, location_origin, total_reported_area, area_unit, normalized_acres, data_origin)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'acre', ?, 'farmer_reported')`,
+          (user_id, name, state, district, taluka, village, pin_code, latitude, longitude, location_origin, location_confirmed, total_reported_area, area_unit, normalized_acres, data_origin)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'acre', ?, 'farmer_reported')`,
         [
           userId,
           farmName,
@@ -253,23 +265,60 @@ export async function updateOnboardingProfile(db, userId, payload) {
           district,
           taluka,
           village,
+          pinCode,
+          latitude,
+          longitude,
           locationMethod === 'gps' ? 'gps' : locationMethod === 'none' ? 'none' : 'manual',
+          locationConfirmed,
           approxCultivatedAcres,
           approxCultivatedAcres
         ]
       );
-    } else if (farms.length && (district || taluka || village || approxCultivatedAcres)) {
-      await txDb.query(
-        `UPDATE farms
-         SET state = COALESCE(?, state),
-             district = COALESCE(?, district),
-             taluka = COALESCE(?, taluka),
-             village = COALESCE(?, village),
-             total_reported_area = COALESCE(?, total_reported_area),
-             normalized_acres = COALESCE(?, normalized_acres)
-         WHERE id = ? AND user_id = ?`,
-        [state, district, taluka, village, approxCultivatedAcres, approxCultivatedAcres, farms[0].id, userId]
-      );
+    } else if (farms.length && (district || taluka || village || pinCode || approxCultivatedAcres || locationConfirmed || latitude !== null || payload.replaceLocation)) {
+      if (payload.replaceLocation) {
+        await txDb.query(
+          `UPDATE farms
+           SET state = ?,
+               district = ?,
+               taluka = ?,
+               village = ?,
+               pin_code = ?,
+               latitude = ?,
+               longitude = ?,
+               location_origin = ?,
+               location_confirmed = ?
+           WHERE id = ? AND user_id = ?`,
+          [
+            state || 'Maharashtra',
+            district,
+            taluka,
+            village,
+            pinCode,
+            latitude,
+            longitude,
+            latitude !== null ? 'gps' : 'manual',
+            locationConfirmed,
+            farms[0].id,
+            userId
+          ]
+        );
+      } else {
+        await txDb.query(
+          `UPDATE farms
+           SET state = COALESCE(?, state),
+               district = COALESCE(?, district),
+               taluka = COALESCE(?, taluka),
+               village = COALESCE(?, village),
+               pin_code = COALESCE(?, pin_code),
+               latitude = COALESCE(?, latitude),
+               longitude = COALESCE(?, longitude),
+               location_confirmed = CASE WHEN ? = 1 THEN 1 ELSE location_confirmed END,
+               total_reported_area = COALESCE(?, total_reported_area),
+               normalized_acres = COALESCE(?, normalized_acres)
+           WHERE id = ? AND user_id = ?`,
+          [state, district, taluka, village, pinCode, latitude, longitude, locationConfirmed, approxCultivatedAcres, approxCultivatedAcres, farms[0].id, userId]
+        );
+      }
     }
 
     await recordAuditEvent(txDb, {
@@ -346,6 +395,12 @@ export async function createPlot(db, userId, payload) {
   const arrangement = validateEnum(payload.cultivationArrangement || 'owned', ALLOWED_ARRANGEMENTS, 'cultivationArrangement');
   const status = validateEnum(payload.status || 'active', ALLOWED_PLOT_STATUS, 'status');
   const villageLocation = optionalString(payload.villageLocation, 160);
+  const plotDistrict = optionalString(payload.district, 120);
+  const plotTaluka = optionalString(payload.taluka, 120);
+  const plotPinCode = optionalString(payload.pinCode, 12);
+  const plotLatitude = validateOptionalNumber(payload.latitude, 'latitude', { min: -90, max: 90 });
+  const plotLongitude = validateOptionalNumber(payload.longitude, 'longitude', { min: -180, max: 180 });
+  const plotLocationConfirmed = payload.locationConfirmed === true ? 1 : 0;
   const soilType = optionalString(payload.soilType, 120);
   const soilPh = validateOptionalNumber(payload.soilPh, 'soilPh', { min: 3, max: 10 });
   const soilHealthCardStatus = validateEnum(
@@ -360,14 +415,20 @@ export async function createPlot(db, userId, payload) {
     const farmId = await ensureUserFarmId(txDb, userId, payload.farmId || null);
     const res = await txDb.query(
       `INSERT INTO plots
-        (farm_id, user_id, plot_name, village_location, area_value, area_unit, normalized_acres,
+        (farm_id, user_id, plot_name, village_location, district, taluka, pin_code, latitude, longitude, location_confirmed, area_value, area_unit, normalized_acres,
          cultivation_arrangement, status, soil_type, soil_ph, soil_health_card_status, soil_notes, notes, data_origin)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'farmer_reported')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'farmer_reported')`,
       [
         farmId,
         userId,
         plotName,
         villageLocation,
+        plotDistrict,
+        plotTaluka,
+        plotPinCode,
+        plotLatitude,
+        plotLongitude,
+        plotLocationConfirmed,
         Number(payload.areaValue),
         areaUnit,
         normalizedAcres,

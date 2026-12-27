@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseVoiceDiaryTranscript, transcribeAudioWithGroq } from '../../src/services/voiceService.js';
+import {
+  parseVoiceDiaryTranscript,
+  synthesizeSpeechWithGroq,
+  transcribeAudioWithGroq
+} from '../../src/services/voiceService.js';
 import { computeLedgerSummary } from '../../src/services/operationsLedgerService.js';
 
 test('Marathi example voice phrase parses Field A, 2 hours irrigation and ₹1,200 fertiliser for confirmation', () => {
@@ -46,13 +50,48 @@ test('Ambiguous plot triggers a clarification question instead of guessing', () 
   assert.match(parsed.clarificationQuestion, /which plot/i);
 });
 
-test('Missing GROQ_API_KEY returns honest unavailable state instead of fake transcription', async () => {
-  const res = await transcribeAudioWithGroq({
+test('Missing GROQ_API_KEY returns honest unavailable state for STT and TTS fallback', async () => {
+  const stt = await transcribeAudioWithGroq({
     buffer: Buffer.from('test'),
     env: { integrations: { groqApiKey: '' } }
   });
-  assert.equal(res.transcribed, false);
-  assert.equal(res.provider, 'unavailable');
+  assert.equal(stt.transcribed, false);
+  assert.equal(stt.provider, 'unavailable');
+
+  const tts = await synthesizeSpeechWithGroq({
+    text: 'नमस्कार शेतकरी बंधू',
+    env: { integrations: { groqApiKey: '' } }
+  });
+  assert.equal(tts.synthesized, false);
+  assert.equal(tts.fallback, 'browser_speech_synthesis');
+});
+
+test('Groq STT uses configured GROQ_API_KEY and GROQ_STT_MODEL against Groq audio endpoint', async () => {
+  let calledUrl = '';
+  let calledAuth = '';
+  let calledModel = '';
+  const mockFetch = async (url, opts) => {
+    calledUrl = url;
+    calledAuth = opts.headers.Authorization;
+    calledModel = opts.body.get('model');
+    return {
+      ok: true,
+      json: async () => ({ text: 'Plot A irrigated 2 hours', language: 'en' })
+    };
+  };
+  const stt = await transcribeAudioWithGroq({
+    buffer: Buffer.from('RIFFtest'),
+    filename: 'test.wav',
+    mimeType: 'audio/wav',
+    env: { integrations: { groqApiKey: 'test-key-placeholder', groqSttModel: 'whisper-large-v3-turbo' } },
+    fetchImpl: mockFetch
+  });
+  assert.equal(calledUrl, 'https://api.groq.com/openai/v1/audio/transcriptions');
+  assert.equal(calledAuth, 'Bearer test-key-placeholder');
+  assert.equal(calledModel, 'whisper-large-v3-turbo');
+  assert.equal(stt.transcribed, true);
+  assert.equal(stt.provider, 'groq');
+  assert.equal(stt.model, 'whisper-large-v3-turbo');
 });
 
 test('Integer paise ledger summary excludes voided rows and computes exact net position', () => {

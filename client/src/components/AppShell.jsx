@@ -17,6 +17,7 @@ import {
   PackageCheck,
   Compass,
   ChevronDown,
+  Sparkles,
   WifiOff
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -80,6 +81,7 @@ export function AppShell({ children, compactMode = false }) {
     { to: '/planner', label: t('nav.planner'), Icon: CalendarRange },
     { to: '/weather', label: t('nav.weather'), Icon: CloudRain },
     { to: '/simulator', label: t('nav.simulator'), Icon: FlaskConical },
+    { to: '/fives', label: t('nav.fives'), Icon: Sparkles },
     { to: '/diary', label: t('nav.diary'), Icon: BookOpen },
     { to: '/harvest', label: t('nav.harvest'), Icon: PackageCheck }
   ];
@@ -107,7 +109,7 @@ export function AppShell({ children, compactMode = false }) {
       }`}
     >
       <header
-        className={`shrink-0 sticky top-0 z-40 bg-card/95 backdrop-blur border-b border-borderLine shadow-sm px-3 sm:px-6 ${
+        className={`shrink-0 sticky top-0 z-40 bg-card/85 backdrop-blur-md border-b border-borderLine shadow-sm px-3 sm:px-6 ${
           compactMode ? 'py-1.5' : 'py-2'
         }`}
       >
@@ -132,22 +134,22 @@ export function AppShell({ children, compactMode = false }) {
                 <span className="block font-extrabold text-base sm:text-lg tracking-tight truncate">
                   {BRAND.shortName}
                 </span>
-                <span className="hidden xl:block text-[11px] text-inkMuted whitespace-nowrap">
+                <span className="hidden xl:block text-xs text-inkMuted whitespace-nowrap">
                   {BRAND.fullName}
                 </span>
               </span>
             </Link>
             {meta?.demoMode && (
-              <span className="hidden lg:inline-block ml-1 shrink-0">
+              <span className="hidden sm:inline-block ml-1 shrink-0">
                 <StatusBadge variant="attention" label={t('app.demoBadge')} />
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Single unified header language switcher (visible on all widths when logged out; compact modal on <sm when logged in) */}
+            {/* Single unified header language switcher */}
             <div
-              className={`${user ? 'hidden sm:flex' : 'flex'} items-center p-0.5 rounded-xl bg-surface border border-borderLine`}
+              className={`${user ? 'hidden sm:inline-flex' : 'inline-flex'} krushi-tab-group`}
               role="group"
               aria-label={t('app.language')}
             >
@@ -157,9 +159,7 @@ export function AppShell({ children, compactMode = false }) {
                   type="button"
                   onClick={() => changeLanguage(pill.code)}
                   aria-pressed={language === pill.code}
-                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold min-h-[34px] transition ${
-                    language === pill.code ? 'bg-brand text-white' : 'text-ink hover:bg-muted'
-                  }`}
+                  className={`krushi-tab ${language === pill.code ? 'krushi-tab-active' : ''}`}
                 >
                   {pill.short}
                 </button>
@@ -169,13 +169,13 @@ export function AppShell({ children, compactMode = false }) {
             <button
               type="button"
               onClick={() => setDisplayOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-borderLine bg-surface hover:bg-muted text-xs sm:text-sm font-semibold min-h-[38px]"
+              className="krushi-btn-secondary"
               aria-label={t('app.themeAndDisplay')}
             >
               <SlidersHorizontal className="w-4 h-4 text-brand" aria-hidden="true" />
               <span className={user ? 'hidden lg:inline' : 'hidden sm:inline'}>{t('app.themeAndDisplay')}</span>
               {contrast !== 100 && (
-                <span className="text-[11px] font-bold text-brand">({contrast}%)</span>
+                <span className="text-xs font-bold text-brand">({contrast}%)</span>
               )}
             </button>
 
@@ -184,13 +184,13 @@ export function AppShell({ children, compactMode = false }) {
                 <button
                   type="button"
                   onClick={() => setNotifOpen(true)}
-                  className="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-borderLine bg-surface hover:bg-muted text-xs sm:text-sm font-semibold min-h-[38px]"
+                  className="relative krushi-btn-secondary krushi-btn-sm sm:px-3"
                   aria-label={t('notifications.title')}
                 >
                   <Bell className="w-4 h-4 text-brand" aria-hidden="true" />
                   <span className="hidden xl:inline">{t('notifications.title')}</span>
                   {unreadCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[var(--accent-red)] text-white text-[11px] font-bold leading-none">
+                    <span className="px-1.5 py-0.5 rounded-full bg-[var(--accent-red)] text-white text-xs font-bold leading-none">
                       {unreadCount}
                     </span>
                   )}
@@ -199,7 +199,7 @@ export function AppShell({ children, compactMode = false }) {
                 <button
                   type="button"
                   onClick={logout}
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-borderLine bg-surface hover:bg-muted text-xs sm:text-sm font-semibold min-h-[38px]"
+                  className="krushi-btn-secondary krushi-btn-sm sm:px-3"
                   aria-label={t('app.logout')}
                 >
                   <LogOut className="w-4 h-4" aria-hidden="true" />
@@ -244,10 +244,8 @@ export function AppShell({ children, compactMode = false }) {
                 onClick={() => setMoreOpen((prev) => !prev)}
                 aria-expanded={moreOpen}
                 aria-haspopup="menu"
-                className={`inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap min-h-[36px] border transition ${
-                  activeSecondary
-                    ? 'bg-brand text-white border-brand shadow-sm'
-                    : 'bg-surface border-borderLine text-ink hover:bg-muted'
+                className={`krushi-btn-secondary krushi-btn-sm whitespace-nowrap ${
+                  activeSecondary ? '!bg-brand !text-white !border-brand shadow-sm' : ''
                 }`}
               >
                 {activeSecondary ? (
@@ -377,8 +375,8 @@ export function AppShell({ children, compactMode = false }) {
       )}
 
       {!compactMode && (
-        <footer className="border-t border-borderLine bg-card px-4 py-3 text-xs text-inkMuted mb-14 lg:mb-0">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+        <footer className="relative z-20 border-t border-borderLine bg-card/90 backdrop-blur-md px-4 sm:px-6 py-5 pb-6 text-xs text-inkMuted mb-16 lg:mb-0">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <span>
               <strong>{BRAND.shortName}</strong> ({BRAND.fullName}) — {t('app.farmerEmpowerment')}
             </span>

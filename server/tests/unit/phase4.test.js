@@ -82,3 +82,75 @@ test('Duplicate alert prevention avoids inserting the same dedupe_key twice', as
   assert.equal(second.created, false);
   assert.equal(inserted.length, 1);
 });
+
+test('WeatherAPI non-IMD endpoint never labels response as official IMD and parses normalized readings', async () => {
+  const provider = createWeatherProvider(
+    {
+      integrations: {
+        imdBaseUrl: 'https://api.weatherapi.com/v1/current.json',
+        imdApiKey: 'test-key'
+      }
+    },
+    async () => ({
+      ok: true,
+      json: async () => ({
+        location: { name: 'Latur', region: 'Maharashtra' },
+        current: {
+          temp_c: 27,
+          precip_mm: 0,
+          humidity: 37,
+          wind_kph: 11.2,
+          last_updated: '2026-12-27 11:15',
+          condition: { text: 'Smoky haze' }
+        }
+      })
+    })
+  );
+  const res = await provider.fetchLiveDistrictWeather({ district: 'Latur' });
+  assert.equal(res.liveAvailable, true);
+  assert.equal(res.isOfficialImd, false);
+  assert.match(res.providerName, /WeatherAPI/i);
+  assert.match(res.sourceLabel, /non-IMD/i);
+  assert.equal(res.currentObservation.tempC, 27);
+  assert.equal(res.currentObservation.humidityPct, 37);
+});
+
+test('WeatherProvider resolves state, place, fallback district, and optional GPS coordinates cleanly', async () => {
+  const seenUrls = [];
+  const provider = createWeatherProvider(
+    { integrations: { imdBaseUrl: 'https://api.weatherapi.com/v1/current.json', imdApiKey: 'test-key' } },
+    async (url) => {
+      seenUrls.push(url);
+      // Simulate unknown tiny village returning 400 first, then falling back to district + state
+      if (url.includes('TinyHamlet')) {
+        return { ok: false, status: 400 };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          location: { name: 'Karnal', region: 'Haryana', country: 'India' },
+          current: { temp_c: 22, precip_mm: 0, humidity: 48, wind_kph: 9, last_updated: '2026-12-27 11:30', condition: { text: 'Clear' } }
+        })
+      };
+    }
+  );
+
+  const nonMh = await provider.fetchLiveDistrictWeather({
+    state: 'Haryana',
+    district: 'Karnal',
+    village: 'TinyHamlet'
+  });
+  assert.equal(nonMh.liveAvailable, true);
+  assert.match(seenUrls[0], /TinyHamlet/);
+  assert.match(seenUrls[1], /Karnal.*Haryana/);
+  assert.equal(nonMh.currentObservation.reportedLocation, 'Karnal, Haryana, India');
+
+  seenUrls.length = 0;
+  await provider.fetchLiveDistrictWeather({
+    state: 'Maharashtra',
+    district: 'Pune',
+    latitude: 18.5204,
+    longitude: 73.8567
+  });
+  assert.match(seenUrls[0], /18\.5204(%2C|,)73\.8567/);
+});

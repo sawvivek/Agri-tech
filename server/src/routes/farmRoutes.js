@@ -3,6 +3,7 @@ import { asyncHandler } from '../utils/errors.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { validatePositiveInt } from '../utils/validation.js';
 import { MAHARASHTRA_LOCATIONS } from '../data/maharashtraLocations.js';
+import { INDIAN_STATES } from '../data/indianLocations.js';
 import {
   archivePlot,
   createCropAssignment,
@@ -22,6 +23,10 @@ export function createFarmRouter({ db }) {
 
   router.get('/locations/maharashtra', (_req, res) => {
     res.json({ state: 'Maharashtra', districts: MAHARASHTRA_LOCATIONS });
+  });
+
+  router.get('/locations', (_req, res) => {
+    res.json({ defaultState: 'Maharashtra', states: INDIAN_STATES });
   });
 
   router.use(requireAuth);

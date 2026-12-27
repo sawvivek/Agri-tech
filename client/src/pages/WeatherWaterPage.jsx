@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { apiRequest } from '../api/client.js';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
+import { LocationSelectorFields } from '../components/LocationSelectorFields.jsx';
 
 export function WeatherWaterPage() {
   const { t } = useTranslation();
@@ -22,6 +23,21 @@ export function WeatherWaterPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Optional custom place / plot weather lookup (keeps default saved-farm behavior when closed)
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [activeQueryParams, setActiveQueryParams] = useState(null);
+  const [locPicker, setLocPicker] = useState({
+    plotId: '',
+    state: 'Maharashtra',
+    district: 'Latur',
+    taluka: '',
+    village: '',
+    pinCode: '',
+    latitude: null,
+    longitude: null,
+    locationConfirmed: false
+  });
 
   // Farmer rainfall form
   const [rainMm, setRainMm] = useState('');
@@ -37,11 +53,43 @@ export function WeatherWaterPage() {
   // Demo fixture selector
   const [fixtureCode, setFixtureCode] = useState('LATUR_DEMO_DELAYED_ONSET');
 
-  const loadContext = async () => {
+  const buildWeatherQueryString = (overrideParams = null) => {
+    if (!overrideParams) return '';
+    const qs = new URLSearchParams();
+    if (overrideParams.plotId) qs.set('plotId', String(overrideParams.plotId));
+    if (overrideParams.state) qs.set('state', overrideParams.state);
+    if (overrideParams.district) qs.set('district', overrideParams.district);
+    if (overrideParams.taluka) qs.set('taluka', overrideParams.taluka);
+    if (overrideParams.village) qs.set('village', overrideParams.village);
+    if (overrideParams.pinCode) qs.set('pinCode', overrideParams.pinCode);
+    if (overrideParams.latitude !== null && overrideParams.latitude !== undefined && overrideParams.latitude !== '') {
+      qs.set('lat', String(overrideParams.latitude));
+      qs.set('lon', String(overrideParams.longitude));
+    }
+    const str = qs.toString();
+    return str ? `?${str}` : '';
+  };
+
+  const loadContext = async (overrideParams = activeQueryParams) => {
     setLoading(true);
+    setErrorMsg('');
     try {
-      const data = await apiRequest('/api/weather/context');
+      const data = await apiRequest(`/api/weather/context${buildWeatherQueryString(overrideParams)}`);
       setCtx(data);
+      const lc = data?.locationContext;
+      if (lc && !overrideParams) {
+        setLocPicker({
+          plotId: lc.plotId ? String(lc.plotId) : '',
+          state: lc.state || 'Maharashtra',
+          district: lc.district || 'Latur',
+          taluka: lc.taluka || '',
+          village: lc.village || '',
+          pinCode: lc.pinCode || '',
+          latitude: lc.latitude ?? null,
+          longitude: lc.longitude ?? null,
+          locationConfirmed: false
+        });
+      }
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
@@ -49,8 +97,54 @@ export function WeatherWaterPage() {
     }
   };
 
+  const handleFetchSelectedLocation = async (e) => {
+    e?.preventDefault();
+    const params = { ...locPicker };
+    setActiveQueryParams(params);
+    await loadContext(params);
+  };
+
+  const handleUseSavedFarmLocation = async () => {
+    setActiveQueryParams(null);
+    setShowLocationPicker(false);
+    await loadContext(null);
+  };
+
+  const handleSaveAsFarmLocation = async () => {
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      const data = await apiRequest('/api/weather/location', {
+        method: 'PUT',
+        body: {
+          state: locPicker.state || 'Maharashtra',
+          district: locPicker.district || null,
+          taluka: locPicker.taluka || null,
+          village: locPicker.village || null,
+          pinCode: locPicker.pinCode || null,
+          latitude: locPicker.latitude,
+          longitude: locPicker.longitude,
+          locationConfirmed: true
+        }
+      });
+      setActiveQueryParams(null);
+      setCtx(data);
+      setShowLocationPicker(false);
+      pushToast({
+        category: 'favourable',
+        title: 'Farm location saved',
+        message: `Weather & regional context now default to ${[locPicker.village, locPicker.taluka, locPicker.district, locPicker.state].filter(Boolean).join(', ')}.`
+      });
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   useEffect(() => {
-    loadContext();
+    loadContext(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleRecordRainfall = async (e) => {
@@ -136,30 +230,161 @@ export function WeatherWaterPage() {
               <CloudRain className="w-6 h-6 text-brand" aria-hidden="true" />
               <span>{t('nav.weather')}</span>
             </h1>
-            <p className="text-xs sm:text-sm text-inkMuted flex items-center gap-1.5 mt-1">
+            <p className="text-xs sm:text-sm text-inkMuted flex flex-wrap items-center gap-1.5 mt-1">
               <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Actual Time (Asia/Kolkata): {ctx?.actualClock?.istFormatted} • District: {ctx?.district}</span>
+              <span>
+                Actual Time (Asia/Kolkata): {ctx?.actualClock?.istFormatted} •{' '}
+                {[ctx?.locationContext?.village, ctx?.locationContext?.taluka, ctx?.locationContext?.district || ctx?.district, ctx?.locationContext?.state].filter(Boolean).join(', ')}
+                {ctx?.locationContext?.pinCode ? ` (${ctx.locationContext.pinCode})` : ''}
+              </span>
+              {ctx?.locationContext?.isCustomQuery && (
+                <StatusBadge variant="info" label="Custom Place Check" />
+              )}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={loadContext}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl krushi-btn-secondary text-xs font-semibold"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Refresh Status</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLocationPicker((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-borderLine bg-card text-xs font-bold hover:bg-muted"
+            >
+              <span>{showLocationPicker ? 'Hide Location Picker' : 'Select State / Place'}</span>
+            </button>
+            {ctx?.locationContext?.isCustomQuery && (
+              <button
+                type="button"
+                onClick={handleUseSavedFarmLocation}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-brand text-brand bg-card text-xs font-bold hover:bg-muted"
+              >
+                <span>Use Saved Farm</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => loadContext(activeQueryParams)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl krushi-btn-secondary text-xs font-semibold"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Refresh Status</span>
+            </button>
+          </div>
         </div>
 
+        {showLocationPicker && (
+          <form onSubmit={handleFetchSelectedLocation} className="p-4 rounded-xl bg-card border-2 border-brand space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold">Select Any State, Place, Plot, PIN or GPS</h2>
+                <p className="text-[11px] text-inkMuted">
+                  Check live weather anywhere right now without overwriting your farm, or save it as your farm default.
+                </p>
+              </div>
+              {ctx?.plots?.length > 0 && (
+                <select
+                  aria-label="Check saved plot location"
+                  value={locPicker.plotId}
+                  onChange={(e) => {
+                    const pid = e.target.value;
+                    const pl = ctx.plots.find((p) => String(p.id) === pid);
+                    setLocPicker((prev) => ({
+                      ...prev,
+                      plotId: pid,
+                      district: pl?.district || prev.district,
+                      taluka: pl?.taluka || prev.taluka,
+                      village: pl?.village || prev.village,
+                      pinCode: pl?.pin_code || prev.pinCode,
+                      latitude: pl?.latitude ?? prev.latitude,
+                      longitude: pl?.longitude ?? prev.longitude
+                    }));
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-borderLine bg-surface text-xs font-semibold min-h-0"
+                >
+                  <option value="">-- Optional: Load from Plot --</option>
+                  {ctx.plots.map((pl) => (
+                    <option key={pl.id} value={String(pl.id)}>
+                      {pl.plot_name} ({pl.district || ctx.district})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <LocationSelectorFields
+              idPrefix="wloc"
+              value={locPicker}
+              onChange={(next) => setLocPicker((prev) => ({ ...prev, ...next, plotId: '' }))}
+            />
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button type="submit" disabled={loading || busy} className="px-4 py-2 rounded-xl bg-brand text-white text-xs sm:text-sm font-bold">
+                Fetch Weather for This Place
+              </button>
+              <button
+                type="button"
+                disabled={loading || busy}
+                onClick={handleSaveAsFarmLocation}
+                className="px-4 py-2 rounded-xl border border-brand text-brand bg-surface text-xs sm:text-sm font-bold hover:bg-muted"
+              >
+                Save as My Farm Location
+              </button>
+              <button
+                type="button"
+                onClick={handleUseSavedFarmLocation}
+                className="px-3.5 py-2 rounded-xl border border-borderLine bg-surface text-xs font-semibold hover:bg-muted"
+              >
+                Use Existing Saved Farm
+              </button>
+            </div>
+          </form>
+        )}
+
         {ctx?.liveStatus?.liveAvailable ? (
-          <div className="p-3 rounded-xl bg-[var(--badge-green-bg)] border border-[var(--accent-green)] text-sm">
-            <StatusBadge variant="favourable" label={t('weather.liveConnected')} />
-            <p className="mt-1 text-xs">{ctx.liveStatus.sourceLabel} — Retrieved {ctx.liveStatus.retrievedAtUtc}</p>
+          <div className="p-3.5 rounded-xl bg-[var(--badge-green-bg)] border border-[var(--accent-green)] text-sm space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StatusBadge
+                variant="favourable"
+                label={ctx.liveStatus.isOfficialImd ? t('weather.liveConnected') : (ctx.liveStatus.providerName || 'External Live Weather Feed')}
+              />
+              {ctx.liveStatus.currentObservation?.observedLocalTime && (
+                <span className="text-[11px] font-semibold text-inkMuted">
+                  Observed: {ctx.liveStatus.currentObservation.observedLocalTime}
+                </span>
+              )}
+            </div>
+            {ctx.liveStatus.currentObservation && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                <div className="p-2 rounded-lg bg-card/85 border border-borderLine text-xs">
+                  <div className="text-inkMuted">Condition / Temp</div>
+                  <div className="font-bold text-ink">
+                    {ctx.liveStatus.currentObservation.tempC}°C • {ctx.liveStatus.currentObservation.conditionText || '—'}
+                  </div>
+                </div>
+                <div className="p-2 rounded-lg bg-card/85 border border-borderLine text-xs">
+                  <div className="text-inkMuted">Current Rain</div>
+                  <div className="font-bold text-ink">{ctx.liveStatus.currentObservation.precipMm ?? 0} mm</div>
+                </div>
+                <div className="p-2 rounded-lg bg-card/85 border border-borderLine text-xs">
+                  <div className="text-inkMuted">Humidity</div>
+                  <div className="font-bold text-ink">{ctx.liveStatus.currentObservation.humidityPct ?? '—'}%</div>
+                </div>
+                <div className="p-2 rounded-lg bg-card/85 border border-borderLine text-xs">
+                  <div className="text-inkMuted">Wind Speed</div>
+                  <div className="font-bold text-ink">{ctx.liveStatus.currentObservation.windKmph ?? '—'} km/h</div>
+                </div>
+              </div>
+            )}
+            <p className="text-xs">{ctx.liveStatus.sourceLabel} — Retrieved {ctx.liveStatus.retrievedAtUtc}</p>
+            {ctx.liveStatus.locationCoverage && (
+              <p className="text-[11px] text-inkMuted">Coverage: {ctx.liveStatus.locationCoverage}</p>
+            )}
           </div>
         ) : (
           <div className="p-4 rounded-xl bg-[var(--badge-amber-bg)] border border-[var(--accent-amber)] space-y-1.5 text-sm">
             <StatusBadge variant="attention" label={t('weather.liveUnavailable')} />
             <p className="text-xs text-ink">{ctx?.liveStatus?.reason}</p>
+            {ctx?.liveStatus?.locationCoverage && (
+              <p className="text-[11px] text-inkMuted">Coverage target: {ctx.liveStatus.locationCoverage}</p>
+            )}
             <p className="text-xs text-inkMuted">
               Any weather fixture below is explicitly marked <strong>Demo weather data — not live</strong> and never overwrites farmer rainfall observations.
             </p>

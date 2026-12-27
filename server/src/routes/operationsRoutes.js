@@ -13,7 +13,7 @@ import {
   getOperationsAndLedger,
   updateLedgerTransaction
 } from '../services/operationsLedgerService.js';
-import { parseVoiceDiaryTranscript, transcribeAudioWithGroq } from '../services/voiceService.js';
+import { parseVoiceDiaryTranscript, synthesizeSpeechWithGroq, transcribeAudioWithGroq } from '../services/voiceService.js';
 import { answerFarmerQuestion } from '../services/assistantService.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -115,6 +115,22 @@ export function createOperationsRouter({ db, env }) {
       const cropAssignments = await db.query('SELECT plot_id, crop_name FROM crop_assignments WHERE user_id = ?', [req.session.userId]);
       const parsed = parseVoiceDiaryTranscript(stt.transcript, { plots, cropAssignments });
       return res.json({ ...stt, parsed });
+    })
+  );
+
+  router.post(
+    '/voice/speak',
+    asyncHandler(async (req, res) => {
+      const tts = await synthesizeSpeechWithGroq({
+        text: req.body?.text,
+        voice: req.body?.voice || 'troy',
+        env
+      });
+      if (!tts.synthesized) {
+        return res.status(200).json(tts);
+      }
+      res.set('Content-Type', tts.contentType);
+      return res.send(tts.audioBuffer);
     })
   );
 

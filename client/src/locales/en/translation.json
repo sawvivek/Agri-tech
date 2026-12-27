@@ -35,6 +35,7 @@
     "simulator": "Scenario Lab",
     "diary": "Diary & Ledger",
     "harvest": "Harvest & Review",
+    "fives": "F.I.V.E.S.",
     "demoGuide": "Guided Demo",
     "more": "More"
   },
@@ -179,5 +180,9 @@
     "tabMarket": "Market & Sales",
     "tabLoss": "Crop-Loss Help",
     "tabReview": "Season Review"
+  },
+  "fives": {
+    "shortTitle": "F.I.V.E.S. Virtual Farm",
+    "startCta": "Start F.I.V.E.S."
   }
 }

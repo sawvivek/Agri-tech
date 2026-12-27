@@ -32,12 +32,17 @@ test('No TypeScript files, Zod imports, or TODO stubs exist in source code', () 
   }
 });
 
-test('No backend secrets or VITE_ secret prefixes appear in client code', () => {
+test('No backend secrets, disallowed secondary AI keys, or VITE_ secret prefixes appear in client code', () => {
   const clientFiles = walkSourceFiles(path.join(repoRoot, 'client/src'));
   for (const f of clientFiles) {
     const content = fs.readFileSync(f, 'utf8');
     assert.ok(!/VITE_.*(?:API_KEY|SECRET|PASSWORD)/i.test(content), `Secret VITE_ variable in ${f}`);
-    assert.ok(!/GROQ_API_KEY|IMD_API_KEY|OPENAI_API_KEY|MYSQL_PASSWORD/i.test(content), `Backend secret name leaked in ${f}`);
+    assert.ok(!/GROQ_API_KEY|IMD_API_KEY|AGMARKNET_API_KEY|OPENAI_API_KEY|MYSQL_PASSWORD/i.test(content), `Backend secret name leaked in ${f}`);
+  }
+  const serverFiles = walkSourceFiles(path.join(repoRoot, 'server/src'));
+  for (const f of serverFiles) {
+    const content = fs.readFileSync(f, 'utf8');
+    assert.ok(!/OPENAI_API_KEY|api\.openai\.com/i.test(content), `Disallowed secondary AI provider OpenAI found in ${f}`);
   }
 });
 

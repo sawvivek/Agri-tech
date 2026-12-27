@@ -72,8 +72,13 @@ export function compareSellNowVsStore({ availableQty, currentOfferedPricePaise, 
 
 export async function getHarvestMarketReviewData(db, userId, env) {
   const farms = await db.query('SELECT * FROM farms WHERE user_id = ? ORDER BY id ASC LIMIT 1', [userId]);
+  const profRows = await db.query('SELECT preferred_market FROM farmer_profiles WHERE user_id = ? LIMIT 1', [userId]);
+  const userRows = await db.query('SELECT demo_variant FROM users WHERE id = ? LIMIT 1', [userId]);
   const farm = farms[0] || null;
   const district = farm?.district || 'Latur';
+  const preferredMarket =
+    profRows[0]?.preferred_market ||
+    (userRows[0]?.demo_variant === 'filled' ? 'Udgir APMC' : null);
 
   const lots = await db.query(
     `SELECT hl.*, p.plot_name
@@ -116,10 +121,16 @@ export async function getHarvestMarketReviewData(db, userId, env) {
   }));
 
   const marketProvider = createMarketDataProvider(env);
-  const market = await marketProvider.fetchMarketPrices({ district });
+  const market = await marketProvider.fetchMarketPrices({
+    state: farm?.state || 'Maharashtra',
+    district,
+    commodity: env?.selectedCommodity || null,
+    preferredMarket
+  });
 
   return {
     district,
+    preferredMarket,
     lots: enrichedLots,
     sales,
     lossCases,

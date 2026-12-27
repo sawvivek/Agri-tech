@@ -18,6 +18,11 @@ export function getEnvConfig() {
     ? String(process.env.DEMO_MODE).toLowerCase() === 'true'
     : nodeEnv !== 'production';
 
+  const agmarknetResourceId = (process.env.AGMARKNET_RESOURCE_ID || '').trim();
+  const explicitAgmarknetUrl = (process.env.AGMARKNET_API_URL || '').trim();
+  const agmarknetUrl = explicitAgmarknetUrl ||
+    (agmarknetResourceId ? `https://api.data.gov.in/resource/${agmarknetResourceId}` : '');
+
   return {
     nodeEnv,
     isProduction: nodeEnv === 'production',
@@ -38,13 +43,14 @@ export function getEnvConfig() {
     },
     integrations: {
       groqApiKey: process.env.GROQ_API_KEY || '',
+      groqTextModel: process.env.GROQ_TEXT_MODEL || process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
       groqSttModel: process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo',
+      groqTtsModel: process.env.GROQ_TTS_MODEL || '',
       imdBaseUrl: process.env.IMD_API_BASE_URL || '',
       imdApiKey: process.env.IMD_API_KEY || '',
-      agmarknetUrl: process.env.AGMARKNET_API_URL || '',
       agmarknetApiKey: process.env.AGMARKNET_API_KEY || '',
-      openaiApiKey: process.env.OPENAI_API_KEY || '',
-      openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini'
+      agmarknetResourceId,
+      agmarknetUrl
     },
     ml: {
       minLiveSeasons: toInt(process.env.ML_MIN_LIVE_SEASONS, 3),

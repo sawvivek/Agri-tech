@@ -1,6 +1,7 @@
 /**
- * Voice diary transcription & deterministic multilingual field extractor.
- * - Uses Groq STT (whisper-large-v3-turbo by default) strictly on backend when GROQ_API_KEY is configured.
+ * Voice diary transcription, TTS playback, & deterministic multilingual field extractor.
+ * - Uses Groq as the backend AI provider (STT: /openai/v1/audio/transcriptions, optional TTS: /openai/v1/audio/speech)
+ *   strictly on the backend when GROQ_API_KEY is configured.
  * - Never exposes API key to the browser.
  * - Never fabricates transcription success when Groq is unavailable.
  * - Parses Marathi / Hindi / English / code-switched sentences and ALWAYS asks farmer confirmation before saving.
@@ -38,14 +39,21 @@ export function normalizeDevanagariDigits(text = '') {
   return String(text).replace(/[०-९]/g, (d) => DEVANAGARI_DIGITS[d] || d);
 }
 
-export async function transcribeAudioWithGroq({ buffer, filename = 'diary.webm', mimeType = 'audio/webm', env, language = null, fetchImpl = fetch }) {
+export async function transcribeAudioWithGroq({
+  buffer,
+  filename = 'diary.webm',
+  mimeType = 'audio/webm',
+  env,
+  language = null,
+  fetchImpl = fetch
+}) {
   const apiKey = env?.integrations?.groqApiKey;
   if (!apiKey) {
     return {
       transcribed: false,
       provider: 'unavailable',
       model: null,
-      reason: 'GROQ_API_KEY is not configured. Use browser speech input or manual text entry.'
+      reason: 'GROQ_API_KEY is not configured. Use browser speech recognition or manual text entry.'
     };
   }
 
@@ -54,48 +62,132 @@ export async function transcribeAudioWithGroq({ buffer, filename = 'diary.webm',
   const blob = new Blob([buffer], { type: mimeType });
   formData.append('file', blob, filename);
   formData.append('model', model);
-  formData.append('response_format', 'verbose_json');
+  formData.append('response_format', 'json');
   if (language && ['mr', 'hi', 'en'].includes(language)) {
     formData.append('language', language);
   }
 
-  const res = await fetchImpl('https://api.groq.com/openai/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`
-    },
-    body: formData
-  });
+  try {
+    const res = await fetchImpl('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: formData
+    });
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return {
+        transcribed: false,
+        provider: 'groq_error',
+        model,
+        reason: `Groq transcription error (${res.status}): ${errText.slice(0, 180)}`
+      };
+    }
+
+    const json = await res.json();
+    return {
+      transcribed: true,
+      provider: 'groq',
+      model,
+      transcript: (json.text || '').trim(),
+      detectedLanguage: json.language || language || 'unknown'
+    };
+  } catch (err) {
     return {
       transcribed: false,
       provider: 'groq_error',
       model,
-      reason: `Groq transcription error (${res.status}): ${errText.slice(0, 180)}`
+      reason: `Groq transcription unreachable: ${err.message}`
+    };
+  }
+}
+
+export async function synthesizeSpeechWithGroq({
+  text,
+  voice = 'troy',
+  env,
+  fetchImpl = fetch
+}) {
+  const cleanText = String(text || '').trim().slice(0, 1500);
+  if (!cleanText) {
+    return { synthesized: false, provider: 'invalid', reason: 'Text is empty.' };
+  }
+
+  const apiKey = env?.integrations?.groqApiKey;
+  if (!apiKey) {
+    return {
+      synthesized: false,
+      provider: 'unavailable',
+      model: null,
+      fallback: 'browser_speech_synthesis',
+      reason: 'GROQ_API_KEY is not configured; falling back to browser speech synthesis.'
     };
   }
 
-  const json = await res.json();
-  return {
-    transcribed: true,
-    provider: 'groq',
-    model,
-    transcript: (json.text || '').trim(),
-    detectedLanguage: json.language || language || 'unknown'
-  };
+  const model = env.integrations.groqTtsModel;
+  if (!model) {
+    return {
+      synthesized: false,
+      provider: 'browser_speech_synthesis',
+      model: null,
+      fallback: 'browser_speech_synthesis',
+      reason: 'Using browser speech synthesis for multilingual readout.'
+    };
+  }
+
+  try {
+    const res = await fetchImpl('https://api.groq.com/openai/v1/audio/speech', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        voice,
+        input: cleanText,
+        response_format: 'wav'
+      })
+    });
+
+    if (!res.ok) {
+      return {
+        synthesized: false,
+        provider: 'groq_error',
+        model,
+        fallback: 'browser_speech_synthesis',
+        reason: `Groq speech synthesis error (${res.status}); using browser speech fallback.`
+      };
+    }
+
+    const arrayBuffer = await res.arrayBuffer();
+    return {
+      synthesized: true,
+      provider: 'groq',
+      model,
+      contentType: 'audio/wav',
+      audioBuffer: Buffer.from(arrayBuffer)
+    };
+  } catch (err) {
+    return {
+      synthesized: false,
+      provider: 'groq_error',
+      model,
+      fallback: 'browser_speech_synthesis',
+      reason: `Groq speech synthesis unreachable: ${err.message}`
+    };
+  }
 }
 
 function extractRupeeAmount(text) {
-  // Check explicit digit rupee forms first: ₹1,200 / Rs 1200 / 1200 रुपये / 1200 rupees
   const digitMatch = text.match(/(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(?:रुपये|रुपया|rupees|rs|₹)?/gi);
   if (digitMatch) {
     for (const seg of digitMatch) {
       if (/(?:₹|rs|रुपये|रुपया|rupees|खर्च|spent|cost)/i.test(seg) || /खर्च|spent|रुपये|₹/i.test(text)) {
         const cleanDigits = seg.replace(/[^\d.]/g, '');
         const num = Number(cleanDigits);
-        // Avoid misreading plot numbers or 2 hours as rupees if no currency cue on the token itself
         if (Number.isFinite(num) && num >= 20) {
           return num;
         }
@@ -127,7 +219,6 @@ function matchPlotFromText(text, plots = []) {
   const matches = [];
   for (const plot of plots) {
     const pName = plot.plot_name.toLowerCase();
-    // Match "Plot A" or "Field A" interchangeably if single letter matches
     const letterMatch = pName.match(/^plot\s+([a-z0-9]+)$/i);
     if (lower.includes(pName)) {
       matches.push(plot);
@@ -161,7 +252,6 @@ export function parseVoiceDiaryTranscript(transcript, { plots = [], cropAssignme
   const durationHours = extractDurationHours(clean);
   const expenseRupees = extractRupeeAmount(clean);
 
-  // Detect crop if explicitly named
   let detectedCrop = null;
   if (/सोयाबीन|soybean/i.test(lower)) detectedCrop = 'Soybean';
   else if (/तूर|अरहर|tur|pigeon\s*pea/i.test(lower)) detectedCrop = 'Tur (Pigeon Pea)';

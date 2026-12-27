@@ -13,6 +13,7 @@ const FarmProfilePage = lazy(() => import('./pages/FarmProfilePage.jsx').then((m
 const CropPlannerPage = lazy(() => import('./pages/CropPlannerPage.jsx').then((m) => ({ default: m.CropPlannerPage })));
 const WeatherWaterPage = lazy(() => import('./pages/WeatherWaterPage.jsx').then((m) => ({ default: m.WeatherWaterPage })));
 const ScenarioLabPage = lazy(() => import('./pages/ScenarioLabPage.jsx').then((m) => ({ default: m.ScenarioLabPage })));
+const FivesPage = lazy(() => import('./pages/FivesPage.jsx').then((m) => ({ default: m.FivesPage })));
 const DiaryLedgerPage = lazy(() => import('./pages/DiaryLedgerPage.jsx').then((m) => ({ default: m.DiaryLedgerPage })));
 const HarvestReviewPage = lazy(() => import('./pages/HarvestReviewPage.jsx').then((m) => ({ default: m.HarvestReviewPage })));
 const DemoGuidePage = lazy(() => import('./pages/DemoGuidePage.jsx').then((m) => ({ default: m.DemoGuidePage })));
@@ -55,6 +56,7 @@ function AppRoutes() {
         <Route path="/planner" element={<AppShell><CropPlannerPage /></AppShell>} />
         <Route path="/weather" element={<AppShell><WeatherWaterPage /></AppShell>} />
         <Route path="/simulator" element={<AppShell compactMode><ScenarioLabPage /></AppShell>} />
+        <Route path="/fives" element={<AppShell compactMode><FivesPage /></AppShell>} />
         <Route path="/diary" element={<AppShell><DiaryLedgerPage /></AppShell>} />
         <Route path="/harvest" element={<AppShell><HarvestReviewPage /></AppShell>} />
         <Route path="/demo-guide" element={<AppShell><DemoGuidePage /></AppShell>} />
